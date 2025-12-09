@@ -1,0 +1,42 @@
+# Traefik Dynamic Configuration
+# This file is watched for changes
+
+http:
+  # Middlewares
+  middlewares:
+    # Security headers
+    security-headers:
+      headers:
+        browserXssFilter: true
+        contentTypeNosniff: true
+        frameDeny: false
+        customFrameOptionsValue: "SAMEORIGIN"
+    
+    # Rate limiting
+    rate-limit:
+      rateLimit:
+        average: 100
+        burst: 50
+        period: 1s
+    
+    # Compress responses
+    compress:
+      compress: {}
+
+# Note: Most routing is now handled via Docker labels in docker-compose.yml
+# This file can be used for additional static routes or custom domains
+
+# Example: Adding a custom operator domain
+# http:
+#   routers:
+#     custom-tenant-domain:
+#       rule: "Host(`bookings.oceanferries.com`)"
+#       service: frontend-service
+#       entryPoints:
+#         - web
+#       priority: 50
+#   services:
+#     frontend-service:
+#       loadBalancer:
+#         servers:
+#           - url: "http://frontend:3000"

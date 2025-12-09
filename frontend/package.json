@@ -1,0 +1,54 @@
+{
+  "name": "ferry-ticketing-frontend",
+  "version": "1.0.0",
+  "description": "Ferry Ticketing System - Quasar PWA",
+  "productName": "Ferry Fast",
+  "author": "Ferry Ticketing Team",
+  "private": true,
+  "scripts": {
+    "dev": "quasar dev",
+    "build": "quasar build",
+    "build:pwa": "quasar build -m pwa",
+    "lint": "eslint --ext .js,.ts,.vue ./src",
+    "format": "prettier --write \"src/**/*.{js,ts,vue,css,scss}\"",
+    "test": "vitest"
+  },
+  "dependencies": {
+    "@quasar/extras": "^1.16.9",
+    "@zxing/library": "^0.21.0",
+    "axios": "^1.6.7",
+    "date-fns": "^3.3.1",
+    "pinia": "^2.1.7",
+    "quasar": "^2.14.3",
+    "vue": "^3.4.18",
+    "vue-router": "^4.2.5"
+  },
+  "devDependencies": {
+    "@quasar/app-vite": "^1.8.0",
+    "@types/node": "^20.11.16",
+    "@typescript-eslint/eslint-plugin": "^6.21.0",
+    "@typescript-eslint/parser": "^6.21.0",
+    "@vue/eslint-config-typescript": "^14.6.0",
+    "autoprefixer": "^10.4.17",
+    "eslint": "^8.56.0",
+    "eslint-config-prettier": "^9.1.0",
+    "eslint-plugin-vue": "^9.21.1",
+    "prettier": "^3.2.5",
+    "typescript": "^5.3.3",
+    "vite-plugin-checker": "^0.6.4",
+    "vitest": "^1.2.2",
+    "vue-tsc": "^3.1.6",
+    "workbox-build": "^7.0.0",
+    "workbox-cacheable-response": "^7.0.0",
+    "workbox-core": "^7.0.0",
+    "workbox-expiration": "^7.0.0",
+    "workbox-precaching": "^7.0.0",
+    "workbox-routing": "^7.0.0",
+    "workbox-strategies": "^7.0.0"
+  },
+  "engines": {
+    "node": "^24 || ^22 || ^20 || ^18",
+    "npm": ">= 6.13.4",
+    "yarn": ">= 1.21.1"
+  }
+}
