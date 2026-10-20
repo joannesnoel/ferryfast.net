@@ -66,6 +66,15 @@ class PaymentController extends Controller
             ], 400);
         }
 
+        if (empty(config('paymongo.secret_key'))) {
+            Log::error('PayMongo secret key is not configured; cannot start checkout', ['booking' => $reference]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Online payment is not set up yet. Please contact the operator to complete this booking.',
+            ], 503);
+        }
+
         try {
             $result = $this->payMongoService->createCheckoutSession(
                 $booking,
