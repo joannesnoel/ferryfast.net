@@ -79,3 +79,5 @@ data:
   BOOKING_EXPIRY_MINUTES: "15"
   SEAT_RESERVATION_MINUTES: "10"
   PAYMONGO_MODE: "test"
+  # Weekly cron repeats each operator's recent sailing pattern this many days ahead (demo convenience)
+  SCHEDULE_AUTO_EXTEND_DAYS: "14"

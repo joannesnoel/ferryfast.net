@@ -16,3 +16,6 @@ Schedule::command('reservations:release-expired')->everyMinute();
 
 // Generate daily reports at midnight
 Schedule::command('reports:generate-daily')->dailyAt('00:00');
+
+// Keep sailings available ahead of time (no-op unless SCHEDULE_AUTO_EXTEND_DAYS > 0)
+Schedule::command('schedules:extend')->weeklyOn(1, '01:00');

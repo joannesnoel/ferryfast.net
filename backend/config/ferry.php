@@ -43,6 +43,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Schedule Configuration
+    |--------------------------------------------------------------------------
+    |
+    | auto_extend_days > 0 makes the weekly `schedules:extend` task repeat each
+    | operator's recent sailing pattern so this many days ahead always have
+    | sailings. Leave at 0 when operators manage their own timetables.
+    |
+    */
+
+    'schedules' => [
+        'auto_extend_days' => (int) env('SCHEDULE_AUTO_EXTEND_DAYS', 0),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Ticket Configuration
     |--------------------------------------------------------------------------
     */
