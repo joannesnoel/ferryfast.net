@@ -171,22 +171,26 @@
       <!-- Terms & Conditions -->
       <q-card class="q-mb-lg">
         <q-card-section>
-          <q-checkbox v-model="acceptTerms">
-            <span class="text-body2">
-              I agree to the
-              <a href="#" class="text-primary" @click.prevent.stop="showTerms = true">Terms &amp; Conditions</a>
-              and
-              <a href="#" class="text-primary" @click.prevent.stop="showPrivacy = true">Privacy Policy</a>
-            </span>
-          </q-checkbox>
+          <div>
+            <q-checkbox v-model="acceptTerms">
+              <span class="text-body2">
+                I agree to the
+                <a href="#" class="text-primary" @click.prevent.stop="showTerms = true">Terms &amp; Conditions</a>
+                and
+                <a href="#" class="text-primary" @click.prevent.stop="showPrivacy = true">Privacy Policy</a>
+              </span>
+            </q-checkbox>
+          </div>
 
-          <q-checkbox v-model="acceptCancellation" class="q-mt-sm">
-            <span class="text-body2">
-              I understand the
-              <a href="#" class="text-primary" @click.prevent.stop="showCancellation = true">Cancellation Policy</a>
-              and booking conditions
-            </span>
-          </q-checkbox>
+          <div class="q-mt-sm">
+            <q-checkbox v-model="acceptCancellation">
+              <span class="text-body2">
+                I understand the
+                <a href="#" class="text-primary" @click.prevent.stop="showCancellation = true">Cancellation Policy</a>
+                and booking conditions
+              </span>
+            </q-checkbox>
+          </div>
         </q-card-section>
       </q-card>
 
