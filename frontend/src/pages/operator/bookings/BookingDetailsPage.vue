@@ -1,11 +1,11 @@
 <template>
   <q-page class="q-pa-md">
-    <div class="row items-center q-mb-lg">
+    <div class="page-header">
       <div class="col">
-        <q-btn flat icon="mdi-arrow-left" label="Back" :to="{ name: 'operator-bookings' }" class="q-mb-sm" />
+        <q-btn flat dense icon="mdi-arrow-left" label="Bookings" :to="{ name: 'operator-bookings' }" class="q-mb-sm" />
         <h1 class="text-h4 q-mb-none">Booking {{ booking?.booking_reference }}</h1>
       </div>
-      <div class="col-auto q-gutter-sm" v-if="booking">
+      <div class="col-12 col-sm-auto q-gutter-sm" v-if="booking">
         <q-btn
           v-if="booking.status === 'confirmed' || booking.status === 'pending'"
           outline
@@ -36,19 +36,19 @@
               </div>
               <div class="col-6 col-sm-4">
                 <div class="text-caption text-grey-7">Status</div>
-                <q-badge :color="getStatusColor(booking.status)">{{ booking.status }}</q-badge>
+                <q-badge :color="getStatusColor(booking.status)" :label="formatStatus(booking.status)" />
               </div>
               <div class="col-6 col-sm-4">
                 <div class="text-caption text-grey-7">Payment</div>
-                <q-badge :color="getPaymentStatusColor(booking.payment_status)">{{ booking.payment_status }}</q-badge>
+                <q-badge :color="getStatusColor(booking.payment_status)" :label="formatStatus(booking.payment_status)" />
               </div>
               <div class="col-6 col-sm-4">
                 <div class="text-caption text-grey-7">Created</div>
-                <div class="text-body2">{{ formatDate(booking.created_at) }}</div>
+                <div class="text-body2">{{ formatDateTime(booking.created_at) }}</div>
               </div>
               <div class="col-6 col-sm-4">
                 <div class="text-caption text-grey-7">Confirmed</div>
-                <div class="text-body2">{{ booking.confirmed_at ? formatDate(booking.confirmed_at) : 'N/A' }}</div>
+                <div class="text-body2">{{ booking.confirmed_at ? formatDateTime(booking.confirmed_at) : '—' }}</div>
               </div>
               <div class="col-6 col-sm-4">
                 <div class="text-caption text-grey-7">Passengers</div>
@@ -72,11 +72,11 @@
               </div>
               <div class="col-6 col-sm-3">
                 <div class="text-caption text-grey-7">Date</div>
-                <div class="text-body1">{{ booking.schedule.departure_date }}</div>
+                <div class="text-body1">{{ formatDate(booking.schedule.departure_date, 'EEE, MMM d, yyyy') }}</div>
               </div>
               <div class="col-6 col-sm-3">
                 <div class="text-caption text-grey-7">Time</div>
-                <div class="text-body1">{{ booking.schedule.departure_time }}</div>
+                <div class="text-body1">{{ formatTime(booking.schedule.departure_time) }} – {{ formatTime(booking.schedule.arrival_time) }}</div>
               </div>
               <div class="col-12 col-sm-6">
                 <div class="text-caption text-grey-7">Vessel</div>
@@ -101,9 +101,7 @@
           >
             <template #body-cell-type="props">
               <q-td :props="props">
-                <q-badge :color="getPassengerTypeColor(props.value)">
-                  {{ props.value }}
-                </q-badge>
+                <q-badge :color="getPassengerTypeColor(props.value)" :label="formatStatus(props.value)" />
               </q-td>
             </template>
             <template #body-cell-boarding_status="props">
@@ -194,7 +192,7 @@
 
     <!-- Cancel Dialog -->
     <q-dialog v-model="showCancelDialog">
-      <q-card style="min-width: 400px">
+      <q-card style="width: 400px; max-width: 100%">
         <q-card-section>
           <div class="text-h6">Cancel Booking</div>
         </q-card-section>
@@ -216,7 +214,7 @@
 
     <!-- Refund Dialog -->
     <q-dialog v-model="showRefundDialog">
-      <q-card style="min-width: 400px">
+      <q-card style="width: 400px; max-width: 100%">
         <q-card-section>
           <div class="text-h6">Process Refund</div>
         </q-card-section>
@@ -247,11 +245,13 @@ import { ref, computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { operatorService } from '@/services';
 import { useNotificationStore } from '@/stores/notification';
+import { useFormatters } from '@/composables/useFormatters';
 import type { Booking } from '@/types';
 
 const route = useRoute();
 const router = useRouter();
 const notify = useNotificationStore();
+const { formatCurrency, formatDate, formatTime, formatDateTime, formatStatus, getStatusColor, getPassengerTypeColor } = useFormatters();
 
 const loading = ref(false);
 const booking = ref<Booking | null>(null);
@@ -283,50 +283,6 @@ const passengerColumns = [
   { name: 'boarding_status', label: 'Status', field: 'boarding_status', align: 'center' as const },
 ];
 
-function formatCurrency(amount: number) {
-  return new Intl.NumberFormat('en-PH', {
-    style: 'currency',
-    currency: 'PHP',
-  }).format(amount);
-}
-
-function formatDate(date: string) {
-  return new Date(date).toLocaleString('en-PH', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
-}
-
-function getStatusColor(status: string) {
-  const colors: Record<string, string> = {
-    pending: 'warning',
-    confirmed: 'positive',
-    cancelled: 'negative',
-    completed: 'info',
-    expired: 'grey',
-  };
-  return colors[status] || 'grey';
-}
-
-function getPaymentStatusColor(status: string) {
-  const colors: Record<string, string> = {
-    pending: 'warning',
-    paid: 'positive',
-    refunded: 'info',
-    failed: 'negative',
-  };
-  return colors[status] || 'grey';
-}
-
-function getPassengerTypeColor(type: string) {
-  const colors: Record<string, string> = {
-    adult: 'primary',
-    child: 'info',
-    infant: 'orange',
-  };
-  return colors[type] || 'grey';
-}
-
 function getBoardingStatusColor(status: string) {
   const colors: Record<string, string> = {
     pending: 'warning',
@@ -351,7 +307,7 @@ async function loadBooking() {
   loading.value = true;
   try {
     booking.value = await operatorService.getBooking(bookingId.value);
-    refundAmount.value = booking.value.total_amount;
+    refundAmount.value = Number(booking.value.total_amount);
   } catch (error) {
     notify.apiError(error);
     router.push({ name: 'operator-bookings' });

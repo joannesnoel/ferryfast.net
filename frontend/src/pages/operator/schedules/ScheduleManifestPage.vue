@@ -1,16 +1,17 @@
 <template>
   <q-page class="q-pa-md">
-    <div class="row items-center q-mb-lg">
+    <div class="page-header">
       <div class="col">
         <q-btn flat icon="mdi-arrow-left" label="Back" :to="{ name: 'operator-schedules' }" class="q-mb-sm" />
         <h1 class="text-h4 q-mb-none">Passenger Manifest</h1>
         <p class="text-grey-7 q-mb-none" v-if="schedule">
           {{ schedule.route?.origin_port?.name }} → {{ schedule.route?.destination_port?.name }}
-          | {{ schedule.departure_date }} {{ schedule.departure_time }}
+          · {{ formatDate(schedule.departure_date, 'EEE, MMM d, yyyy') }} at {{ formatTime(schedule.departure_time) }}
+          · {{ schedule.vessel?.name }}
         </p>
       </div>
-      <div class="col-auto">
-        <q-btn outline icon="mdi-printer" label="Print" @click="printManifest" />
+      <div class="col-12 col-sm-auto">
+        <q-btn outline color="primary" class="full-width" icon="mdi-printer-outline" label="Print" @click="printManifest" />
       </div>
     </div>
 
@@ -93,9 +94,7 @@
       >
         <template #body-cell-boarding_status="props">
           <q-td :props="props">
-            <q-badge :color="getBoardingStatusColor(props.value)">
-              {{ props.value }}
-            </q-badge>
+            <q-badge :color="getBoardingStatusColor(props.value)" :label="formatStatus(props.value)" />
           </q-td>
         </template>
         <template #body-cell-actions="props">
@@ -129,29 +128,16 @@ import { operatorService } from '@/services';
 import { useNotificationStore } from '@/stores/notification';
 import type { Schedule } from '@/types';
 
-interface ManifestPassenger {
-  id: number;
-  booking_reference: string;
-  name: string;
-  type: string;
-  accommodation_class: string;
-  ticket_number: string;
-  boarding_status: string;
-  checked_in_at: string | null;
-}
+import { useFormatters } from '@/composables/useFormatters';
+import type { CheckInManifest, CheckInManifestPassenger } from '@/services/operator.service';
 
-interface ManifestSummary {
-  total_bookings: number;
-  total_passengers: number;
-  checked_in: number;
-  pending: number;
-  by_type: { adult: number; child: number; infant: number };
-  by_class: { class: string; count: number; checked_in: number }[];
-}
+type ManifestPassenger = CheckInManifestPassenger;
+type ManifestSummary = CheckInManifest['summary'];
 
 const route = useRoute();
 const router = useRouter();
 const notify = useNotificationStore();
+const { formatDate, formatTime, formatStatus } = useFormatters();
 
 const loading = ref(false);
 const schedule = ref<Schedule | null>(null);
@@ -173,7 +159,7 @@ const boardingStatusOptions = [
 const columns = [
   { name: 'booking_reference', label: 'Booking', field: 'booking_reference', align: 'left' as const },
   { name: 'name', label: 'Name', field: 'name', align: 'left' as const, sortable: true },
-  { name: 'type', label: 'Type', field: 'type', align: 'center' as const },
+  { name: 'type', label: 'Type', field: 'type', align: 'center' as const, format: (v: string) => formatStatus(v) },
   { name: 'accommodation_class', label: 'Class', field: 'accommodation_class', align: 'left' as const },
   { name: 'ticket_number', label: 'Ticket', field: 'ticket_number', align: 'left' as const },
   { name: 'boarding_status', label: 'Status', field: 'boarding_status', align: 'center' as const },
@@ -214,11 +200,9 @@ async function loadManifest() {
   loading.value = true;
   try {
     const data = await operatorService.getCheckInManifest(scheduleId.value);
-    // The API returns different data structure
-    const manifestData = data as unknown as { schedule: Schedule; summary: ManifestSummary; passengers: ManifestPassenger[] };
-    schedule.value = manifestData.schedule;
-    summary.value = manifestData.summary;
-    passengers.value = manifestData.passengers || [];
+    schedule.value = data.schedule;
+    summary.value = data.summary;
+    passengers.value = data.passengers || [];
   } catch (error) {
     notify.apiError(error);
     router.push({ name: 'operator-schedules' });
@@ -230,8 +214,12 @@ async function loadManifest() {
 async function checkInPassenger(passenger: ManifestPassenger) {
   checkingIn.value = passenger.id;
   try {
-    await operatorService.processCheckIn({ passenger_id: passenger.id });
-    notify.success(`${passenger.name} checked in successfully`);
+    await operatorService.processCheckIn({
+      booking_reference: passenger.booking_reference,
+      passenger_ids: [passenger.id],
+      id_verified: true,
+    });
+    notify.success(`${passenger.name} checked in`);
     await loadManifest();
   } catch (error) {
     notify.apiError(error);

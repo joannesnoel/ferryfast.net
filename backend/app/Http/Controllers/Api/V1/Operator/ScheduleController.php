@@ -84,7 +84,7 @@ class ScheduleController extends Controller
             'departure_date' => 'required|date|after_or_equal:today',
             'departure_time' => 'required|date_format:H:i',
             'arrival_time' => 'required|date_format:H:i',
-            'status' => 'nullable|in:scheduled,cancelled,delayed,boarding,departed,completed',
+            'status' => 'nullable|in:scheduled,boarding,departed,arrived,cancelled,delayed',
             'booking_open_until' => 'nullable|date',
             'notes' => 'nullable|string',
         ]);
@@ -149,7 +149,7 @@ class ScheduleController extends Controller
             'departure_date' => 'sometimes|date',
             'departure_time' => 'sometimes|date_format:H:i',
             'arrival_time' => 'sometimes|date_format:H:i',
-            'status' => 'nullable|in:scheduled,cancelled,delayed,boarding,departed,completed',
+            'status' => 'nullable|in:scheduled,boarding,departed,arrived,cancelled,delayed',
             'booking_open_until' => 'nullable|date',
             'notes' => 'nullable|string',
         ]);
@@ -265,7 +265,7 @@ class ScheduleController extends Controller
         }
 
         $validated = $request->validate([
-            'status' => 'required|in:scheduled,cancelled,delayed,boarding,departed,completed',
+            'status' => 'required|in:scheduled,boarding,departed,arrived,cancelled,delayed',
         ]);
 
         $schedule->update(['status' => $validated['status']]);

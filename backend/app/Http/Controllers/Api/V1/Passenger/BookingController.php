@@ -300,7 +300,7 @@ class BookingController extends Controller
                         'fare_amount' => $fareAmount,
                         'first_name' => $passengerData['first_name'],
                         'last_name' => $passengerData['last_name'],
-                        'gender' => $passengerData['gender'],
+                        'gender' => $passengerData['gender'] ?? null,
                         'birthdate' => $passengerData['birthdate'] ?? null,
                         'nationality' => $passengerData['nationality'] ?? 'Filipino',
                         'id_type' => $passengerData['id_type'] ?? null,
@@ -446,6 +446,8 @@ class BookingController extends Controller
                         'status' => 'valid',
                     ]);
                 }
+
+                $booking->recordCommission();
             });
 
             $booking->load([
@@ -498,9 +500,10 @@ class BookingController extends Controller
                 // Cancel tickets
                 $booking->tickets()->update(['status' => 'cancelled']);
 
-                // Release slots back
-                // This is simplified - in production you'd track which accommodations were booked
-                
+                // Give the reserved seats back to the schedule
+                $booking->load('passengers');
+                $booking->releaseSlots();
+
                 // Cancel booking
                 $booking->cancel($request->input('reason'));
             });

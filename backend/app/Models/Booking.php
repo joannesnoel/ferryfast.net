@@ -180,4 +180,61 @@ class Booking extends Model
     {
         return $this->passengers()->where('boarding_status', 'checked_in')->count();
     }
+
+    /**
+     * Give reserved seats back to the schedule after a cancellation or expiry.
+     *
+     * Slots are reserved per accommodation class when the booking is created,
+     * so they are released the same way: one slot per seated (non-infant)
+     * passenger of each accommodation class.
+     */
+    public function releaseSlots(): void
+    {
+        $passengers = $this->relationLoaded('passengers') ? $this->passengers : $this->passengers()->get();
+
+        $seated = $passengers->filter(fn ($p) => $p->type !== \App\Enums\PassengerType::INFANT);
+
+        foreach ($seated->groupBy('accommodation_class_id') as $classId => $group) {
+            if (!$classId) {
+                continue;
+            }
+
+            $accommodation = ScheduleAccommodation::where('schedule_id', $this->schedule_id)
+                ->where(function ($query) use ($classId) {
+                    $query->where('accommodation_class_id', $classId)
+                        ->orWhereHas('vesselAccommodation', fn ($q) => $q->where('accommodation_class_id', $classId));
+                })
+                ->first();
+
+            if ($accommodation) {
+                $accommodation->incrementSlots($group->count());
+            }
+        }
+    }
+
+    /**
+     * Record the platform commission for a confirmed booking (idempotent).
+     */
+    public function recordCommission(): void
+    {
+        if (!$this->operator_id || $this->commission()->exists()) {
+            return;
+        }
+
+        PlatformCommission::create([
+            'operator_id' => $this->operator_id,
+            'booking_id' => $this->id,
+            'booking_reference' => $this->booking_reference,
+            'passenger_count' => $this->total_passengers,
+            'gross_amount' => $this->subtotal,
+            'commission_amount' => $this->platform_fee,
+            'fee_calculation' => [
+                'type' => 'percentage',
+                'rate' => $this->subtotal > 0 ? round(($this->platform_fee / $this->subtotal) * 100, 2) : 0,
+                'subtotal' => (float) $this->subtotal,
+                'platform_fee' => (float) $this->platform_fee,
+            ],
+            'status' => 'pending',
+        ]);
+    }
 }

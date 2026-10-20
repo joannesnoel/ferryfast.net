@@ -107,30 +107,43 @@ export interface CreatePortForm {
   province?: string;
   country?: string;
   address?: string;
-  latitude?: number;
-  longitude?: number;
+  latitude?: number | null;
+  longitude?: number | null;
   timezone?: string;
   facilities?: string[];
+  status?: string;
 }
 
 export interface CreateRouteForm {
-  origin_port_id: number;
-  destination_port_id: number;
+  origin_port_id: number | null;
+  destination_port_id: number | null;
   name?: string;
   code?: string;
-  distance_km?: number;
-  base_duration_minutes?: number;
+  distance_km?: number | null;
+  base_duration_minutes?: number | null;
+  description?: string;
+  status?: string;
 }
 
 export interface CreateScheduleForm {
-  route_id: number;
-  vessel_id: number;
+  route_id: number | null;
+  vessel_id: number | null;
   departure_date: string;
   departure_time: string;
   arrival_time: string;
+  status?: string;
   booking_open_until?: string;
   notes?: string;
-  accommodations: ScheduleAccommodationForm[];
+  accommodations?: ScheduleAccommodationForm[];
+}
+
+export interface VesselAccommodationForm {
+  accommodation_class_id: number | null;
+  vessel_section_id?: number | null;
+  capacity: number;
+  default_price?: number | null;
+  has_seat_numbers?: boolean;
+  seat_prefix?: string;
 }
 
 export interface ScheduleAccommodationForm {
@@ -144,25 +157,33 @@ export interface CreateAccommodationClassForm {
   code: string;
   description?: string;
   amenities?: string[];
-  default_price?: number;
+  default_price?: number | null;
   color_code?: string;
   icon?: string;
   sort_order?: number;
+  is_active?: boolean;
 }
 
 export interface CreateOperatorForm {
   name: string;
   slug: string;
-  domain?: string;
-  email?: string;
-  phone?: string;
-  address?: string;
+  domain?: string | null;
+  email: string;
+  phone?: string | null;
+  address?: string | null;
+  status?: 'active' | 'suspended' | 'inactive';
+  owner_name?: string;
+  owner_email?: string;
+  owner_password?: string;
+  fee_type?: 'percentage' | 'fixed' | 'hybrid';
+  percentage_rate?: number | null;
+  fixed_fee?: number | null;
 }
 
 export interface UpdateFeeConfigForm {
   fee_type: 'percentage' | 'fixed' | 'hybrid';
-  percentage_rate?: number;
-  fixed_fee?: number;
+  percentage_rate?: number | null;
+  fixed_fee?: number | null;
   currency?: string;
 }
 

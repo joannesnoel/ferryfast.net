@@ -1,0 +1,24 @@
+# One-shot migration; deploy.sh re-creates it on every rollout.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+  namespace: ferryfast
+  labels:
+    app: migrate
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 600
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: registry.lan:5000/ferryfast-backend:__TAG__
+          imagePullPolicy: IfNotPresent
+          args: ["migrate"]
+          envFrom:
+            - configMapRef:
+                name: app-config
+            - secretRef:
+                name: app-secrets

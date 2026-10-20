@@ -248,6 +248,8 @@ class PaymentController extends Controller
                     ]);
                 }
             }
+
+            $booking->recordCommission();
         });
 
         Log::info('Booking confirmed via payment verification', [
@@ -351,6 +353,8 @@ class PaymentController extends Controller
                         ]);
                     }
                 }
+
+                $booking->recordCommission();
             });
 
             Log::info('Booking confirmed via PayMongo webhook', [

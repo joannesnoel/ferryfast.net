@@ -81,6 +81,7 @@
                 outlined
                 type="time"
                 :rules="[(val) => !!val || 'Arrival time is required']"
+                hint="Arrival earlier than departure means next-day arrival"
               />
             </div>
             <div class="col-12 col-sm-6">
@@ -99,7 +100,8 @@
                 label="Booking Open Until"
                 outlined
                 type="datetime-local"
-                hint="Leave empty to allow booking until departure"
+                hint="Leave empty to allow booking until 1 hour before departure"
+                clearable
               />
             </div>
             <div class="col-12">
@@ -118,7 +120,8 @@
       <!-- Pricing Section (Edit mode only) -->
       <q-card v-if="isEditMode && accommodations.length > 0">
         <q-card-section>
-          <div class="text-h6 q-mb-md">Accommodation Pricing</div>
+          <div class="text-h6 q-mb-xs">Accommodation Pricing</div>
+          <p class="text-caption text-grey-7 q-mb-md">Fares per passenger type. Child fares default to half the adult fare and infants ride free.</p>
           <q-table
             :rows="accommodations"
             :columns="pricingColumns"
@@ -127,17 +130,19 @@
             hide-pagination
             :pagination="{ rowsPerPage: 0 }"
           >
-            <template #body-cell-price="props">
+            <template #body-cell-adult_price="props">
               <q-td :props="props">
-                <q-input
-                  v-model.number="props.row.price"
-                  dense
-                  outlined
-                  type="number"
-                  min="0"
-                  prefix="PHP"
-                  style="width: 150px"
-                />
+                <q-input v-model.number="props.row.adult_price" dense outlined type="number" min="0" step="0.01" prefix="₱" style="width: 130px" />
+              </q-td>
+            </template>
+            <template #body-cell-child_price="props">
+              <q-td :props="props">
+                <q-input v-model.number="props.row.child_price" dense outlined type="number" min="0" step="0.01" prefix="₱" style="width: 130px" />
+              </q-td>
+            </template>
+            <template #body-cell-infant_price="props">
+              <q-td :props="props">
+                <q-input v-model.number="props.row.infant_price" dense outlined type="number" min="0" step="0.01" prefix="₱" style="width: 130px" />
               </q-td>
             </template>
           </q-table>
@@ -157,6 +162,7 @@ import { ref, computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { operatorService } from '@/services';
 import { useNotificationStore } from '@/stores/notification';
+import { toAmount } from '@/composables/useFormatters';
 import type { Route, Vessel, ScheduleAccommodation } from '@/types';
 
 const route = useRoute();
@@ -190,10 +196,12 @@ const statusOptions = [
 ];
 
 const pricingColumns = [
-  { name: 'class', label: 'Class', field: (row: ScheduleAccommodation) => row.vessel_accommodation?.accommodation_class?.name, align: 'left' as const },
-  { name: 'capacity', label: 'Capacity', field: 'total_slots', align: 'center' as const },
+  { name: 'class', label: 'Class', field: (row: ScheduleAccommodation) => row.vessel_accommodation?.accommodation_class?.name || row.accommodation_class?.name, align: 'left' as const },
+  { name: 'capacity', label: 'Capacity', field: (row: ScheduleAccommodation) => row.total_slots || row.total_capacity, align: 'center' as const },
   { name: 'available', label: 'Available', field: 'available_slots', align: 'center' as const },
-  { name: 'price', label: 'Price', field: 'price', align: 'right' as const },
+  { name: 'adult_price', label: 'Adult', field: 'adult_price', align: 'right' as const },
+  { name: 'child_price', label: 'Child', field: 'child_price', align: 'right' as const },
+  { name: 'infant_price', label: 'Infant', field: 'infant_price', align: 'right' as const },
 ];
 
 const isEditMode = computed(() => !!route.params.id);
@@ -240,7 +248,13 @@ async function loadSchedule() {
       booking_open_until: schedule.booking_open_until || '',
       notes: schedule.notes || '',
     };
-    accommodations.value = schedule.accommodations || [];
+    // Prices arrive as decimal strings; the inputs need numbers
+    accommodations.value = (schedule.accommodations || []).map((a) => ({
+      ...a,
+      adult_price: toAmount(a.adult_price ?? a.price),
+      child_price: toAmount(a.child_price),
+      infant_price: toAmount(a.infant_price),
+    }));
   } catch (error) {
     notify.apiError(error);
     router.push({ name: 'operator-schedules' });
@@ -259,14 +273,19 @@ async function onSubmit() {
       if (accommodations.value.length > 0) {
         await operatorService.updateSchedulePricing(
           scheduleId.value,
-          accommodations.value.map((a) => ({ id: a.id, price: a.price }))
+          accommodations.value.map((a) => ({
+            id: a.id,
+            adult_price: toAmount(a.adult_price),
+            child_price: toAmount(a.child_price),
+            infant_price: toAmount(a.infant_price),
+          }))
         );
       }
       
       notify.success('Schedule updated successfully');
     } else {
       await operatorService.createSchedule(form.value);
-      notify.success('Schedule created successfully');
+      notify.success('Schedule created. Fares were copied from the vessel defaults; edit the schedule to adjust them.');
     }
     router.push({ name: 'operator-schedules' });
   } catch (error) {

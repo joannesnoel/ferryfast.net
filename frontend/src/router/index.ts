@@ -4,6 +4,8 @@ import passengerRoutes from './passenger.routes';
 import operatorRoutes from './operator.routes';
 import adminRoutes from './admin.routes';
 
+const APP_NAME = 'FerryFast';
+
 const routes: RouteRecordRaw[] = [
   // Passenger routes (public)
   ...passengerRoutes,
@@ -14,11 +16,18 @@ const routes: RouteRecordRaw[] = [
   // Super admin routes
   ...adminRoutes,
 
-  // 404
+  // 404 (rendered inside the public layout so the header and footer stay visible)
   {
     path: '/:pathMatch(.*)*',
-    name: 'not-found',
-    component: () => import('@/pages/ErrorNotFound.vue'),
+    component: () => import('@/layouts/PassengerLayout.vue'),
+    children: [
+      {
+        path: '',
+        name: 'not-found',
+        component: () => import('@/pages/ErrorNotFound.vue'),
+        meta: { title: 'Page Not Found' },
+      },
+    ],
   },
 ];
 
@@ -41,6 +50,12 @@ router.beforeEach(async (to, _from, next) => {
   // Wait for auth to initialize
   if (!authStore.initialized) {
     await authStore.initialize();
+  }
+
+  // Logged-in users have no business on login/register pages
+  if (to.meta.guest && authStore.isAuthenticated) {
+    const redirect = typeof to.query.redirect === 'string' ? to.query.redirect : null;
+    return next(redirect || authStore.homeRoute());
   }
 
   // Check if route requires auth
@@ -70,6 +85,11 @@ router.beforeEach(async (to, _from, next) => {
   }
 
   next();
+});
+
+router.afterEach((to) => {
+  const title = to.meta.title as string | undefined;
+  document.title = title ? `${title} · ${APP_NAME}` : APP_NAME;
 });
 
 export default router;

@@ -135,15 +135,15 @@ class BookingController extends Controller
             'reason' => 'nullable|string|max:500',
         ]);
 
+        $booking->load('passengers.ticket');
+
         $booking->cancel($validated['reason'] ?? 'Cancelled by operator');
 
-        // Release slots
+        // Give the reserved seats back to the schedule
+        $booking->releaseSlots();
+
+        // Cancel tickets
         foreach ($booking->passengers as $passenger) {
-            if ($passenger->slot) {
-                $passenger->slot->scheduleAccommodation->incrementSlots();
-            }
-            
-            // Cancel ticket if exists
             if ($passenger->ticket) {
                 $passenger->ticket->cancel();
             }

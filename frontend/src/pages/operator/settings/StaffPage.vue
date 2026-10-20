@@ -1,12 +1,12 @@
 <template>
   <q-page class="q-pa-md">
-    <div class="row items-center q-mb-lg">
+    <div class="page-header">
       <div class="col">
         <h1 class="text-h4 q-mb-none">Staff Management</h1>
         <p class="text-grey-7 q-mb-none">Manage staff accounts and permissions</p>
       </div>
-      <div class="col-auto">
-        <q-btn color="primary" icon="mdi-plus" label="Add Staff" @click="openAddDialog" />
+      <div class="col-12 col-sm-auto">
+        <q-btn color="primary" unelevated class="full-width" icon="mdi-plus" label="Add Staff" @click="openAddDialog" />
       </div>
     </div>
 
@@ -93,9 +93,7 @@
         </template>
         <template #body-cell-status="props">
           <q-td :props="props">
-            <q-badge :color="props.value === 'active' ? 'positive' : 'grey'">
-              {{ props.value }}
-            </q-badge>
+            <q-badge :color="props.value === 'active' ? 'positive' : 'grey-6'" :label="props.value === 'active' ? 'Active' : 'Inactive'" />
           </q-td>
         </template>
         <template #body-cell-last_login_at="props">
@@ -135,7 +133,7 @@
 
     <!-- Add/Edit Dialog -->
     <q-dialog v-model="dialog" persistent>
-      <q-card style="min-width: 500px; max-width: 600px">
+      <q-card style="width: 600px; max-width: 100%">
         <q-card-section>
           <div class="text-h6">{{ editingStaff ? 'Edit Staff Member' : 'Add Staff Member' }}</div>
         </q-card-section>
@@ -208,7 +206,7 @@
 
     <!-- Password Change Dialog -->
     <q-dialog v-model="passwordDialog" persistent>
-      <q-card style="min-width: 400px">
+      <q-card style="width: 400px; max-width: 100%">
         <q-card-section>
           <div class="text-h6">Change Password</div>
           <div class="text-body2 text-grey-7">{{ passwordForm.staffName }}</div>
@@ -238,7 +236,7 @@
 
     <!-- Delete Confirmation Dialog -->
     <q-dialog v-model="deleteDialog">
-      <q-card style="min-width: 350px">
+      <q-card style="width: 350px; max-width: 100%">
         <q-card-section>
           <div class="text-h6">Confirm Delete</div>
         </q-card-section>
@@ -259,9 +257,11 @@
 import { ref, reactive, onMounted } from 'vue';
 import { useNotificationStore } from '@/stores/notification';
 import { operatorService } from '@/services';
+import { useFormatters } from '@/composables/useFormatters';
 import type { StaffMember, RolesPermissionsResponse } from '@/services/operator.service';
 
 const notify = useNotificationStore();
+const { formatDateTime } = useFormatters();
 
 // State
 const loading = ref(false);
@@ -345,7 +345,7 @@ function getRoleColor(role: string): string {
 }
 
 function formatDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleString();
+  return formatDateTime(dateStr);
 }
 
 // API calls
@@ -378,7 +378,8 @@ async function loadStaff() {
   }
 }
 
-function onRequest(props: { pagination: typeof pagination.value }) {
+type TableRequest = { pagination: { page: number; rowsPerPage: number; sortBy?: string | null; descending?: boolean } };
+function onRequest(props: TableRequest) {
   pagination.value.page = props.pagination.page;
   pagination.value.rowsPerPage = props.pagination.rowsPerPage;
   loadStaff();

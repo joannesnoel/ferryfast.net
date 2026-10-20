@@ -19,7 +19,6 @@ module.exports = configure(function (/* ctx */) {
 
     extras: [
       'roboto-font',
-      'material-icons',
       'mdi-v7',
     ],
 
@@ -51,20 +50,34 @@ module.exports = configure(function (/* ctx */) {
       // Disable HMR for reverse proxy access
       hot: false,
       liveReload: false,
+      // Optional: point the dev server's /api at a remote backend, e.g.
+      //   DEV_API_PROXY=http://192.168.0.241 DEV_API_HOST=ocean.ferryfast.net VITE_API_URL=/api/v1 quasar dev
+      proxy: process.env.DEV_API_PROXY
+        ? {
+            '/api': {
+              target: process.env.DEV_API_PROXY,
+              changeOrigin: true,
+              headers: process.env.DEV_API_HOST ? { Host: process.env.DEV_API_HOST } : undefined,
+            },
+          }
+        : undefined,
     },
 
     framework: {
+      // Use Material Design Icons for Quasar's own component icons too, so the
+      // whole app shares one icon family.
+      iconSet: 'mdi-v7',
       config: {
         brand: {
-          primary: '#1976D2',
-          secondary: '#26A69A',
-          accent: '#9C27B0',
-          dark: '#1D1D1D',
-          'dark-page': '#121212',
-          positive: '#21BA45',
-          negative: '#C10015',
-          info: '#31CCEC',
-          warning: '#F2C037',
+          primary: '#0B63B3', // deep ocean blue
+          secondary: '#0E9F8E', // sea teal
+          accent: '#F08C1F', // sunrise orange, used for infants/highlights
+          dark: '#1D2A3A',
+          'dark-page': '#121a24',
+          positive: '#2E9E5B',
+          negative: '#D64545',
+          info: '#2F8FD6',
+          warning: '#E9A23B',
         },
         notify: {
           position: 'top-right',
@@ -88,7 +101,7 @@ module.exports = configure(function (/* ctx */) {
     animations: ['fadeIn', 'fadeOut', 'slideInUp', 'slideOutDown'],
 
     pwa: {
-      workboxMode: 'GenerateSW',
+      workboxMode: 'generateSW',
       injectPwaMetaTags: true,
       swFilename: 'sw.js',
       manifestFilename: 'manifest.json',
@@ -106,7 +119,7 @@ module.exports = configure(function (/* ctx */) {
         display: 'standalone',
         orientation: 'portrait',
         background_color: '#ffffff',
-        theme_color: '#1976D2',
+        theme_color: '#0B63B3',
         start_url: '/',
         icons: [
           {

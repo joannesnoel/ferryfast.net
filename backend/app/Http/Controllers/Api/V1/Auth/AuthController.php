@@ -234,6 +234,12 @@ class AuthController extends Controller
             'operator_id' => $user->operator_id,
             'email_verified' => !is_null($user->email_verified_at),
             'last_login_at' => $user->last_login_at?->toISOString(),
+            'operator' => $user->operator ? [
+                'id' => $user->operator->id,
+                'name' => $user->operator->name,
+                'slug' => $user->operator->slug,
+                'logo_url' => $user->operator->logo_path ? \Illuminate\Support\Facades\Storage::url($user->operator->logo_path) : null,
+            ] : null,
         ];
     }
 }

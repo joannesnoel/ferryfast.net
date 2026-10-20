@@ -15,6 +15,7 @@ import type {
   CreateRouteForm,
   CreateScheduleForm,
   CreateAccommodationClassForm,
+  VesselAccommodationForm,
   BookingListParams,
   CheckInLookupResponse,
   CheckInRequest,
@@ -115,7 +116,7 @@ export const operatorService = {
   // Vessel Accommodations
   async createVesselAccommodation(
     vesselId: number,
-    data: Partial<VesselAccommodation>
+    data: VesselAccommodationForm
   ): Promise<VesselAccommodation> {
     const response = await api.post<ApiResponse<VesselAccommodation>>(
       `/operator/vessels/${vesselId}/accommodations`,
@@ -127,7 +128,7 @@ export const operatorService = {
   async updateVesselAccommodation(
     vesselId: number,
     accommodationId: number,
-    data: Partial<VesselAccommodation>
+    data: Partial<VesselAccommodationForm>
   ): Promise<VesselAccommodation> {
     const response = await api.put<ApiResponse<VesselAccommodation>>(
       `/operator/vessels/${vesselId}/accommodations/${accommodationId}`,
@@ -226,7 +227,7 @@ export const operatorService = {
 
   async updateSchedulePricing(
     id: number,
-    accommodations: { id: number; price: number; available_slots?: number }[]
+    accommodations: { id: number; adult_price: number; child_price?: number; infant_price?: number }[]
   ): Promise<Schedule> {
     const response = await api.put<ApiResponse<Schedule>>(`/operator/schedules/${id}/pricing`, {
       accommodations,
@@ -284,10 +285,8 @@ export const operatorService = {
     return response.data.data;
   },
 
-  async getCheckInManifest(scheduleId: number): Promise<CheckInLookupResponse[]> {
-    const response = await api.get<ApiResponse<CheckInLookupResponse[]>>(
-      `/operator/check-in/manifest/${scheduleId}`
-    );
+  async getCheckInManifest(scheduleId: number): Promise<CheckInManifest> {
+    const response = await api.get<ApiResponse<CheckInManifest>>(`/operator/check-in/manifest/${scheduleId}`);
     return response.data.data;
   },
 
@@ -383,6 +382,30 @@ export const operatorService = {
 };
 
 // Types for settings, staff, and reports
+export interface CheckInManifestPassenger {
+  id: number;
+  booking_reference: string;
+  name: string;
+  type: string;
+  accommodation_class: string | null;
+  ticket_number: string | null;
+  boarding_status: string;
+  checked_in_at: string | null;
+}
+
+export interface CheckInManifest {
+  schedule: Schedule;
+  summary: {
+    total_bookings: number;
+    total_passengers: number;
+    checked_in: number;
+    pending: number;
+    by_type: { adult: number; child: number; infant: number };
+    by_class: { class: string; count: number; checked_in: number }[];
+  };
+  passengers: CheckInManifestPassenger[];
+}
+
 export interface OperatorSettings {
   company: CompanySettings;
   booking: BookingSettings;

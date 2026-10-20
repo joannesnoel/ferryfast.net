@@ -4,7 +4,7 @@
       <div class="col-12 col-md-8 col-lg-6">
         <!-- Header -->
         <div class="q-mb-lg">
-          <q-btn flat icon="mdi-arrow-left" label="Back" :to="{ name: 'passenger-dashboard' }" class="q-mb-md" />
+          <q-btn flat icon="mdi-arrow-left" label="Dashboard" :to="{ name: 'passenger-dashboard' }" class="q-mb-md" />
           <h1 class="text-h4 q-mb-xs">My Profile</h1>
           <p class="text-grey-7">Manage your personal information</p>
         </div>
@@ -47,7 +47,7 @@
                 :rules="[val => !!val || 'Name is required']"
               >
                 <template v-slot:prepend>
-                  <q-icon name="mdi-account" />
+                  <q-icon name="mdi-account-outline" />
                 </template>
               </q-input>
 
@@ -56,21 +56,29 @@
                 label="Email Address"
                 outlined
                 type="email"
-                :rules="[val => !!val || 'Email is required']"
+                readonly
+                hint="Your email is used to sign in and cannot be changed here"
               >
                 <template v-slot:prepend>
-                  <q-icon name="mdi-email" />
+                  <q-icon name="mdi-email-outline" />
+                </template>
+                <template v-slot:append>
+                  <q-icon name="mdi-lock-outline" color="grey-6" />
                 </template>
               </q-input>
 
               <q-input
                 v-model="profile.phone"
-                label="Phone Number"
+                label="Mobile Number"
                 outlined
+                type="tel"
+                inputmode="numeric"
                 mask="#### ### ####"
+                unmasked-value
+                hint="e.g. 0917 123 4567"
               >
                 <template v-slot:prepend>
-                  <q-icon name="mdi-phone" />
+                  <q-icon name="mdi-phone-outline" />
                 </template>
               </q-input>
 
@@ -192,10 +200,12 @@
 import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { useNotificationStore } from '@/stores/notification';
+import { useFormatters } from '@/composables/useFormatters';
 import { authService } from '@/services';
 
 const authStore = useAuthStore();
 const notify = useNotificationStore();
+const { formatDateTime } = useFormatters();
 
 // State
 const savingProfile = ref(false);
@@ -231,7 +241,7 @@ const initials = computed(() => {
 // Helpers
 function formatDate(dateStr: string | null | undefined): string {
   if (!dateStr) return 'Never';
-  return new Date(dateStr).toLocaleString();
+  return formatDateTime(dateStr);
 }
 
 // Actions
@@ -240,11 +250,10 @@ async function saveProfile() {
   try {
     const updatedUser = await authService.updateProfile({
       name: profile.value.name,
-      email: profile.value.email,
-      phone: profile.value.phone || undefined,
+      phone: profile.value.phone || null,
     });
     authStore.setUser(updatedUser);
-    notify.success('Profile updated successfully');
+    notify.success('Profile updated');
   } catch (error) {
     notify.apiError(error);
   } finally {
@@ -265,7 +274,7 @@ async function changePassword() {
       password: passwordForm.value.password,
       password_confirmation: passwordForm.value.password_confirmation,
     });
-    notify.success('Password updated successfully');
+    notify.success('Password updated');
     // Reset form
     passwordForm.value = {
       current_password: '',
@@ -285,7 +294,7 @@ onMounted(() => {
     profile.value = {
       name: authStore.user.name,
       email: authStore.user.email,
-      phone: authStore.user.phone || '',
+      phone: (authStore.user.phone || '').replace(/\D/g, ''),
     };
   }
 });

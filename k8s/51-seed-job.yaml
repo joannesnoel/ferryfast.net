@@ -1,0 +1,26 @@
+# First-run seed (platform settings + super admin). Run manually once:
+#   sed "s/__TAG__/<tag>/" k8s/51-seed-job.yaml | kubectl apply -f -
+# In production only PlatformSettingsSeeder and SuperAdminSeeder run.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: seed
+  namespace: ferryfast
+  labels:
+    app: seed
+spec:
+  backoffLimit: 1
+  ttlSecondsAfterFinished: 600
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: seed
+          image: registry.lan:5000/ferryfast-backend:__TAG__
+          imagePullPolicy: IfNotPresent
+          args: ["seed"]
+          envFrom:
+            - configMapRef:
+                name: app-config
+            - secretRef:
+                name: app-secrets

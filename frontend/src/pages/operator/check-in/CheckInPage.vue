@@ -1,15 +1,17 @@
 <template>
   <q-page class="q-pa-md">
-    <div class="row items-center q-mb-lg">
+    <div class="page-header">
       <div class="col">
         <h1 class="text-h4 q-mb-xs">Passenger Check-In</h1>
-        <p class="text-grey-7">Scan tickets or search by booking reference</p>
+        <p class="text-grey-7 q-mb-none">Scan tickets or search by booking reference</p>
       </div>
-      <div class="col-auto">
+      <div class="col-12 col-sm-auto">
         <q-btn
           color="primary"
-          icon="mdi-calendar"
+          unelevated
+          icon="mdi-calendar-outline"
           label="Select Schedule"
+          class="full-width"
           @click="showScheduleSelector = true"
         />
       </div>
@@ -144,14 +146,14 @@
               </div>
             </div>
             <q-linear-progress
-              :value="stats.checked_in / stats.total"
+              :value="stats.total > 0 ? stats.checked_in / stats.total : 0"
               color="positive"
               class="q-mt-md"
               size="10px"
               rounded
             />
             <div class="text-caption text-center q-mt-xs text-grey-7">
-              {{ Math.round((stats.checked_in / stats.total) * 100) }}% checked in
+              {{ stats.total > 0 ? Math.round((stats.checked_in / stats.total) * 100) : 0 }}% checked in
             </div>
           </q-card-section>
         </q-card>
@@ -190,10 +192,8 @@
                 <div class="col-auto">
                   <q-badge
                     :color="getStatusColor(lookupResult.booking.status)"
-                    class="text-capitalize"
-                  >
-                    {{ lookupResult.booking.status }}
-                  </q-badge>
+                    :label="formatStatus(lookupResult.booking.status)"
+                  />
                 </div>
               </div>
 
@@ -217,14 +217,14 @@
               <!-- Payment Warning -->
               <q-banner
                 v-if="lookupResult.booking.payment_status !== 'paid'"
-                class="bg-warning-1 text-warning-9 q-mt-md"
+                class="bg-amber-1 text-amber-10 q-mt-md"
                 rounded
                 dense
               >
                 <template #avatar>
-                  <q-icon name="mdi-alert" />
+                  <q-icon name="mdi-alert-outline" color="amber-9" />
                 </template>
-                Payment status: {{ lookupResult.booking.payment_status }}
+                Unpaid booking ({{ formatStatus(lookupResult.booking.payment_status) }}). Passengers cannot be checked in until it is paid.
               </q-banner>
             </q-card-section>
           </q-card>
@@ -250,7 +250,7 @@
                 <q-item
                   v-for="passenger in lookupResult.passengers"
                   :key="passenger.id"
-                  :class="{ 'bg-positive-1': passenger.boarding_status === 'checked_in' }"
+                  :class="{ 'bg-green-1': passenger.boarding_status === 'checked_in' }"
                 >
                   <q-item-section avatar>
                     <q-checkbox
@@ -294,7 +294,7 @@
                       {{ formatBoardingStatus(passenger.boarding_status) }}
                     </q-badge>
                     <q-item-label v-if="passenger.checked_in_at" caption class="q-mt-xs">
-                      {{ formatTime(passenger.checked_in_at) }}
+                      {{ formatDateTime(passenger.checked_in_at) }}
                     </q-item-label>
                   </q-item-section>
 
@@ -354,7 +354,7 @@
 
     <!-- Schedule Selector Dialog -->
     <q-dialog v-model="showScheduleSelector">
-      <q-card style="min-width: 500px; max-width: 90vw">
+      <q-card style="width: 500px; max-width: 100%">
         <q-card-section class="row items-center q-pb-none">
           <div class="text-h6">Select Schedule</div>
           <q-space />
@@ -414,7 +414,7 @@
 
     <!-- ID Verification Dialog -->
     <q-dialog v-model="showIdDialog">
-      <q-card style="min-width: 400px">
+      <q-card style="width: 400px; max-width: 100%">
         <q-card-section class="row items-center q-pb-none">
           <div class="text-h6">ID Verification</div>
           <q-space />
@@ -491,7 +491,7 @@ import QrScanner from '@/components/QrScanner.vue';
 import type { Schedule, CheckInLookupResponse, CheckInPassenger } from '@/types';
 
 const notify = useNotificationStore();
-const { formatCurrency, formatDate, formatTime, formatDateTime, getStatusColor, getPassengerTypeColor } = useFormatters();
+const { formatDate, formatTime, formatDateTime, formatStatus, getStatusColor, getPassengerTypeColor } = useFormatters();
 
 // Refs
 const scannerRef = ref<InstanceType<typeof QrScanner> | null>(null);
@@ -735,20 +735,10 @@ function selectSchedule(schedule: Schedule) {
 async function loadScheduleStats(scheduleId: number) {
   try {
     const manifest = await operatorService.getCheckInManifest(scheduleId);
-    
-    // Calculate stats from manifest
-    let total = 0;
-    let checkedIn = 0;
-    
-    manifest.forEach(booking => {
-      total += booking.summary.total;
-      checkedIn += booking.summary.checked_in;
-    });
-    
     stats.value = {
-      total,
-      checked_in: checkedIn,
-      pending: total - checkedIn,
+      total: manifest.summary.total_passengers,
+      checked_in: manifest.summary.checked_in,
+      pending: manifest.summary.pending,
     };
   } catch (error) {
     console.error('Failed to load schedule stats:', error);
@@ -760,12 +750,4 @@ onMounted(() => {
 });
 </script>
 
-<style lang="scss" scoped>
-.bg-positive-1 {
-  background-color: rgba(33, 186, 69, 0.1);
-}
 
-.bg-warning-1 {
-  background-color: rgba(255, 193, 7, 0.1);
-}
-</style>

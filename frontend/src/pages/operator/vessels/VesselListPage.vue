@@ -1,12 +1,12 @@
 <template>
   <q-page class="q-pa-md">
-    <div class="row items-center q-mb-lg">
+    <div class="page-header">
       <div class="col">
         <h1 class="text-h4 q-mb-none">Vessels</h1>
         <p class="text-grey-7 q-mb-none">Manage your fleet of vessels</p>
       </div>
-      <div class="col-auto">
-        <q-btn color="primary" icon="mdi-plus" label="Add Vessel" :to="{ name: 'operator-vessel-create' }" />
+      <div class="col-12 col-sm-auto">
+        <q-btn color="primary" unelevated class="full-width" icon="mdi-plus" label="Add Vessel" :to="{ name: 'operator-vessel-create' }" />
       </div>
     </div>
 
@@ -49,9 +49,7 @@
       >
         <template #body-cell-status="props">
           <q-td :props="props">
-            <q-badge :color="getStatusColor(props.value)">
-              {{ props.value }}
-            </q-badge>
+            <q-badge :color="getStatusColor(props.value)" :label="formatStatus(props.value)" />
           </q-td>
         </template>
         <template #body-cell-capacity="props">
@@ -65,7 +63,7 @@
               flat
               round
               size="sm"
-              icon="mdi-sofa"
+              icon="mdi-seat-outline"
               color="primary"
               :to="{ name: 'operator-vessel-accommodations', params: { id: props.row.id } }"
             >
@@ -104,7 +102,7 @@
 
     <!-- Delete Confirmation Dialog -->
     <q-dialog v-model="deleteDialog">
-      <q-card style="min-width: 350px">
+      <q-card style="width: 350px; max-width: 100%">
         <q-card-section>
           <div class="text-h6">Confirm Delete</div>
         </q-card-section>
@@ -125,9 +123,11 @@
 import { ref, computed, onMounted } from 'vue';
 import { operatorService } from '@/services';
 import { useNotificationStore } from '@/stores/notification';
+import { useFormatters } from '@/composables/useFormatters';
 import type { Vessel } from '@/types';
 
 const notify = useNotificationStore();
+const { formatStatus, getStatusColor } = useFormatters();
 const loading = ref(false);
 const deleting = ref(false);
 const vessels = ref<Vessel[]>([]);
@@ -170,15 +170,6 @@ const filteredVessels = computed(() => {
 
   return result;
 });
-
-function getStatusColor(status: string) {
-  const colors: Record<string, string> = {
-    active: 'positive',
-    inactive: 'grey',
-    maintenance: 'warning',
-  };
-  return colors[status] || 'grey';
-}
 
 function confirmDelete(vessel: Vessel) {
   vesselToDelete.value = vessel;

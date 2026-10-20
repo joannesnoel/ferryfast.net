@@ -1,6 +1,6 @@
 <template>
   <q-page class="q-pa-md">
-    <div class="row items-center q-mb-lg">
+    <div class="page-header">
       <div class="col">
         <h1 class="text-h4 q-mb-none">Bookings</h1>
         <p class="text-grey-7 q-mb-none">View and manage all bookings</p>
@@ -12,7 +12,7 @@
       <q-card-section>
         <div class="row q-col-gutter-md">
           <div class="col-12 col-sm-6 col-md-3">
-            <q-input v-model="filters.search" dense outlined placeholder="Search reference, name, email..." clearable>
+            <q-input v-model="filters.search" dense outlined placeholder="Search reference, name, email..." clearable debounce="400">
               <template #prepend>
                 <q-icon name="mdi-magnify" />
               </template>
@@ -43,10 +43,10 @@
             />
           </div>
           <div class="col-12 col-sm-6 col-md-2">
-            <q-input v-model="filters.date_from" dense outlined type="date" label="From" />
+            <q-input v-model="filters.date_from" dense outlined type="date" label="Booked from" clearable />
           </div>
           <div class="col-12 col-sm-6 col-md-2">
-            <q-input v-model="filters.date_to" dense outlined type="date" label="To" />
+            <q-input v-model="filters.date_to" dense outlined type="date" label="Booked to" clearable />
           </div>
         </div>
       </q-card-section>
@@ -70,7 +70,7 @@
               {{ props.row.schedule.route.destination_port?.code }}
             </div>
             <div class="text-caption text-grey-6" v-if="props.row.schedule">
-              {{ props.row.schedule.departure_date }} {{ props.row.schedule.departure_time }}
+              {{ formatDate(props.row.schedule.departure_date, 'MMM d, yyyy') }} · {{ formatTime(props.row.schedule.departure_time) }}
             </div>
           </q-td>
         </template>
@@ -81,16 +81,12 @@
         </template>
         <template #body-cell-status="props">
           <q-td :props="props">
-            <q-badge :color="getStatusColor(props.value)">
-              {{ props.value }}
-            </q-badge>
+            <q-badge :color="getStatusColor(props.value)" :label="formatStatus(props.value)" />
           </q-td>
         </template>
         <template #body-cell-payment_status="props">
           <q-td :props="props">
-            <q-badge :color="getPaymentStatusColor(props.value)">
-              {{ props.value }}
-            </q-badge>
+            <q-badge :color="getStatusColor(props.value)" :label="formatStatus(props.value)" />
           </q-td>
         </template>
         <template #body-cell-check_in="props">
@@ -115,7 +111,7 @@
               flat
               dense
               size="sm"
-              icon="mdi-eye"
+              icon="mdi-eye-outline"
               label="View"
               color="primary"
               @click="viewBooking(props.row.id)"
@@ -138,10 +134,12 @@ import { ref, watch, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { operatorService } from '@/services';
 import { useNotificationStore } from '@/stores/notification';
+import { useFormatters } from '@/composables/useFormatters';
 import type { Booking } from '@/types';
 
 const router = useRouter();
 const notify = useNotificationStore();
+const { formatCurrency, formatDate, formatTime, formatStatus, getStatusColor } = useFormatters();
 const loading = ref(false);
 const bookings = ref<Booking[]>([]);
 
@@ -186,34 +184,6 @@ const columns = [
   { name: 'actions', label: '', field: 'actions', align: 'center' as const },
 ];
 
-function formatCurrency(amount: number) {
-  return new Intl.NumberFormat('en-PH', {
-    style: 'currency',
-    currency: 'PHP',
-  }).format(amount);
-}
-
-function getStatusColor(status: string) {
-  const colors: Record<string, string> = {
-    pending: 'warning',
-    confirmed: 'positive',
-    cancelled: 'negative',
-    completed: 'info',
-    expired: 'grey',
-  };
-  return colors[status] || 'grey';
-}
-
-function getPaymentStatusColor(status: string) {
-  const colors: Record<string, string> = {
-    pending: 'warning',
-    paid: 'positive',
-    refunded: 'info',
-    failed: 'negative',
-  };
-  return colors[status] || 'grey';
-}
-
 function getCheckInColor(summary: { total: number; checked_in: number }) {
   if (!summary || summary.total === 0) return 'grey';
   if (summary.checked_in === 0) return 'grey-5';
@@ -249,7 +219,8 @@ async function loadBookings() {
   }
 }
 
-function onRequest(props: { pagination: typeof pagination.value }) {
+type TableRequest = { pagination: { page: number; rowsPerPage: number; sortBy?: string | null; descending?: boolean } };
+function onRequest(props: TableRequest) {
   pagination.value.page = props.pagination.page;
   pagination.value.rowsPerPage = props.pagination.rowsPerPage;
   loadBookings();

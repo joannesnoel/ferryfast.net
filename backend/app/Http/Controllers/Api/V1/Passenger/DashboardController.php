@@ -134,15 +134,15 @@ class DashboardController extends Controller
     private function getTravelHistory(int $userId): array
     {
         // Routes visited
-        $routesVisited = Booking::where('user_id', $userId)
-            ->whereIn('status', ['confirmed', 'completed'])
+        $routesVisited = Booking::where('bookings.user_id', $userId)
+            ->whereIn('bookings.status', ['confirmed', 'completed'])
             ->join('schedules', 'bookings.schedule_id', '=', 'schedules.id')
             ->distinct('schedules.route_id')
             ->count('schedules.route_id');
 
         // Ports visited
-        $portsVisited = Booking::where('user_id', $userId)
-            ->whereIn('status', ['confirmed', 'completed'])
+        $portsVisited = Booking::where('bookings.user_id', $userId)
+            ->whereIn('bookings.status', ['confirmed', 'completed'])
             ->join('schedules', 'bookings.schedule_id', '=', 'schedules.id')
             ->join('routes', 'schedules.route_id', '=', 'routes.id')
             ->selectRaw('COUNT(DISTINCT routes.origin_port_id) + COUNT(DISTINCT routes.destination_port_id) as port_count')

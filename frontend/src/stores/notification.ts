@@ -1,12 +1,18 @@
 import { defineStore } from 'pinia';
-import { Notify } from 'quasar';
+import { Notify, Screen } from 'quasar';
+import { getErrorMessage } from '@/services/api';
+
+/** Toasts sit top-center on phones (top-right is clipped there) and top-right on wider screens. */
+function position(): 'top' | 'top-right' {
+  return Screen.lt.sm ? 'top' : 'top-right';
+}
 
 export const useNotificationStore = defineStore('notification', () => {
   function success(message: string, options?: object) {
     Notify.create({
       type: 'positive',
       message,
-      position: 'top-right',
+      position: position(),
       timeout: 3000,
       ...options,
     });
@@ -16,8 +22,9 @@ export const useNotificationStore = defineStore('notification', () => {
     Notify.create({
       type: 'negative',
       message,
-      position: 'top-right',
+      position: position(),
       timeout: 5000,
+      actions: [{ icon: 'mdi-close', color: 'white', round: true, dense: true }],
       ...options,
     });
   }
@@ -26,7 +33,7 @@ export const useNotificationStore = defineStore('notification', () => {
     Notify.create({
       type: 'warning',
       message,
-      position: 'top-right',
+      position: position(),
       timeout: 4000,
       ...options,
     });
@@ -36,23 +43,15 @@ export const useNotificationStore = defineStore('notification', () => {
     Notify.create({
       type: 'info',
       message,
-      position: 'top-right',
+      position: position(),
       timeout: 3000,
       ...options,
     });
   }
 
-  function apiError(err: unknown) {
-    let message = 'An error occurred';
-
-    if (err instanceof Error) {
-      message = err.message;
-    } else if (typeof err === 'object' && err !== null) {
-      const errObj = err as { response?: { data?: { message?: string } }; message?: string };
-      message = errObj.response?.data?.message || errObj.message || message;
-    }
-
-    error(message);
+  /** Show the most useful message from an API failure (first validation error, then the API message). */
+  function apiError(err: unknown, fallback?: string) {
+    error(getErrorMessage(err, fallback));
   }
 
   return {

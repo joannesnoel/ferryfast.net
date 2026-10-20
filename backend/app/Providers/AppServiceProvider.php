@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -20,6 +21,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // TLS terminates at Cloudflare; the ingress speaks plain HTTP to us.
+        if ($this->app->isProduction()) {
+            URL::forceScheme('https');
+        }
+
         // Strict mode for development
         Model::shouldBeStrict(! $this->app->isProduction());
         

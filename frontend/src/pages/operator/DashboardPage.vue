@@ -44,10 +44,16 @@
         <q-card>
           <q-card-section>
             <div class="text-h6 q-mb-md">Quick Actions</div>
-            <div class="row q-gutter-md">
-              <q-btn color="primary" icon="mdi-calendar-plus" label="Add Schedule" :to="{ name: 'operator-schedule-create' }" />
-              <q-btn color="secondary" icon="mdi-qrcode-scan" label="Check-in" :to="{ name: 'operator-check-in' }" />
-              <q-btn outline color="primary" icon="mdi-ticket" label="View Bookings" :to="{ name: 'operator-bookings' }" />
+            <div class="row q-col-gutter-sm">
+              <div class="col-12 col-sm-auto">
+                <q-btn color="primary" unelevated icon="mdi-calendar-plus" label="Add Schedule" :to="{ name: 'operator-schedule-create' }" class="full-width" />
+              </div>
+              <div class="col-12 col-sm-auto">
+                <q-btn color="secondary" unelevated icon="mdi-qrcode-scan" label="Check-in" :to="{ name: 'operator-check-in' }" class="full-width" />
+              </div>
+              <div class="col-12 col-sm-auto">
+                <q-btn outline color="primary" icon="mdi-ticket-outline" label="View Bookings" :to="{ name: 'operator-bookings' }" class="full-width" />
+              </div>
             </div>
           </q-card-section>
         </q-card>
@@ -71,14 +77,12 @@
           >
             <template #body-cell-status="props">
               <q-td :props="props">
-                <q-badge :color="getStatusColor(props.value)">
-                  {{ props.value }}
-                </q-badge>
+                <q-badge :color="getStatusColor(props.value)" :label="formatStatus(props.value)" />
               </q-td>
             </template>
             <template #body-cell-actions="props">
               <q-td :props="props">
-                <q-btn flat round size="sm" icon="mdi-eye" :to="{ name: 'operator-booking-details', params: { id: props.row.id } }" />
+                <q-btn flat round size="sm" icon="mdi-eye-outline" :to="{ name: 'operator-booking-details', params: { id: props.row.id } }" aria-label="View booking" />
               </q-td>
             </template>
           </q-table>
@@ -91,15 +95,13 @@
             <div class="text-h6">Today's Departures</div>
           </q-card-section>
           <q-list separator>
-            <q-item v-for="schedule in todaySchedules" :key="schedule.id">
+            <q-item v-for="schedule in todaySchedules" :key="schedule.id" clickable :to="{ name: 'operator-schedule-manifest', params: { id: schedule.id } }">
               <q-item-section>
                 <q-item-label>{{ schedule.route?.origin_port?.name }} → {{ schedule.route?.destination_port?.name }}</q-item-label>
-                <q-item-label caption>{{ schedule.departure_time }} - {{ schedule.vessel?.name }}</q-item-label>
+                <q-item-label caption>{{ formatTime(schedule.departure_time) }} · {{ schedule.vessel?.name }}</q-item-label>
               </q-item-section>
               <q-item-section side>
-                <q-badge :color="schedule.status === 'departed' ? 'grey' : 'primary'">
-                  {{ schedule.status }}
-                </q-badge>
+                <q-badge :color="getStatusColor(schedule.status)" :label="formatStatus(schedule.status)" />
               </q-item-section>
             </q-item>
             <q-item v-if="todaySchedules.length === 0">
@@ -116,9 +118,11 @@
   import { ref, onMounted } from 'vue';
   import { operatorService } from '@/services';
   import { useNotificationStore } from '@/stores/notification';
+  import { useFormatters } from '@/composables/useFormatters';
   import type { Booking, Schedule } from '@/types';
 
   const notify = useNotificationStore();
+  const { formatCurrency, formatTime, formatStatus, getStatusColor } = useFormatters();
   const loading = ref(false);
 
   const stats = ref({
@@ -139,24 +143,6 @@
     { name: 'status', label: 'Status', field: 'status', align: 'center' as const },
     { name: 'actions', label: '', field: 'actions', align: 'center' as const },
   ];
-
-  function formatCurrency(amount: number) {
-    return new Intl.NumberFormat('en-PH', {
-      style: 'currency',
-      currency: 'PHP',
-    }).format(amount);
-  }
-
-  function getStatusColor(status: string) {
-    const colors: Record<string, string> = {
-      pending: 'warning',
-      confirmed: 'positive',
-      cancelled: 'negative',
-      completed: 'info',
-      expired: 'grey',
-    };
-    return colors[status] || 'grey';
-  }
 
   onMounted(async () => {
     loading.value = true;

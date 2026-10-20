@@ -1,6 +1,6 @@
 <template>
   <q-page class="q-pa-md">
-    <div class="row items-center q-mb-lg">
+    <div class="page-header">
       <div class="col">
         <h1 class="text-h4 q-mb-none">Settings</h1>
         <p class="text-grey-7 q-mb-none">Configure your ferry operation settings</p>
@@ -45,8 +45,10 @@
                     dense
                     accept="image/*"
                     max-file-size="2097152"
+                    :loading="uploadingLogo"
                     @update:model-value="uploadLogo"
-                    style="max-width: 200px"
+                    @rejected="onLogoRejected"
+                    style="max-width: 240px"
                   >
                     <template v-slot:prepend>
                       <q-icon name="mdi-upload" />
@@ -214,6 +216,7 @@ const savingBooking = ref(false);
 const savingNotifications = ref(false);
 const savingTerms = ref(false);
 const logoFile = ref<File | null>(null);
+const uploadingLogo = ref(false);
 
 const companyInfo = ref<CompanySettings>({
   name: '',
@@ -263,16 +266,22 @@ async function loadSettings() {
   }
 }
 
+function onLogoRejected() {
+  notify.error('Please choose an image smaller than 2 MB');
+}
+
 async function uploadLogo() {
   if (!logoFile.value) return;
-  
+
+  uploadingLogo.value = true;
   try {
     const result = await operatorService.uploadLogo(logoFile.value);
     companyInfo.value.logo = result.logo;
-    notify.success('Logo uploaded successfully');
+    notify.success('Logo uploaded');
   } catch (error) {
     notify.apiError(error);
   } finally {
+    uploadingLogo.value = false;
     logoFile.value = null;
   }
 }

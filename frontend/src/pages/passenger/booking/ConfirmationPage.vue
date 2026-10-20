@@ -1,151 +1,133 @@
 <template>
   <q-page class="q-pa-md">
-    <div class="row justify-center">
-      <div class="col-12 col-md-10 col-lg-8">
-        <!-- Success Header -->
-        <div class="text-center q-mb-xl">
-          <q-avatar size="100px" color="positive" text-color="white" class="q-mb-md shadow-3">
-            <q-icon name="mdi-check" size="60px" />
+    <div class="page-narrow">
+      <!-- Loading State -->
+      <div v-if="loading" class="text-center q-py-xl">
+        <q-spinner-dots size="50px" color="primary" />
+        <div class="q-mt-md text-grey-7">{{ loadingMessage }}</div>
+      </div>
+
+      <template v-else-if="booking">
+        <!-- Status Header -->
+        <div class="text-center q-mb-xl no-print">
+          <q-avatar size="96px" :color="headerState.color" text-color="white" class="q-mb-md shadow-3">
+            <q-icon :name="headerState.icon" size="56px" />
           </q-avatar>
-          <h1 class="text-h4 text-weight-bold q-mb-sm">Booking Confirmed!</h1>
-          <p class="text-body1 text-grey-7">
-            Your booking has been confirmed. A confirmation email has been sent to
-            <strong>{{ booking?.contact_email }}</strong>
-          </p>
+          <h1 class="text-h4 text-weight-bold q-mb-sm">{{ headerState.title }}</h1>
+          <p class="text-body1 text-grey-7 q-mb-none">{{ headerState.subtitle }}</p>
         </div>
 
-        <!-- Loading State -->
-        <div v-if="loading" class="text-center q-py-xl">
-          <q-spinner-dots size="50px" color="primary" />
-          <div class="q-mt-md text-grey-7">Loading your booking...</div>
-        </div>
-
-        <template v-else-if="booking">
-          <!-- Booking Reference Card -->
-          <q-card class="q-mb-lg">
-            <q-card-section class="bg-primary text-white text-center">
-              <div class="text-caption text-white-7">Booking Reference</div>
-              <div class="text-h3 text-weight-bold q-my-sm">{{ booking.booking_reference }}</div>
-              <div class="text-body2">
-                <q-icon name="mdi-information" size="xs" class="q-mr-xs" />
-                Present this reference at the port for check-in
+        <!-- Payment still pending: offer a retry -->
+        <q-card v-if="isAwaitingPayment" class="q-mb-lg bg-amber-1 no-print">
+          <q-card-section class="row items-center q-col-gutter-sm">
+            <div class="col-12 col-sm">
+              <div class="text-subtitle1 text-amber-10 text-weight-bold">Your seats are reserved but not yet paid</div>
+              <div class="text-body2 text-amber-10">
+                If you completed the payment, this page refreshes automatically. Otherwise you can try again.
               </div>
-            </q-card-section>
+            </div>
+            <div class="col-12 col-sm-auto">
+              <q-btn color="primary" unelevated icon="mdi-refresh" label="Check again" :loading="checking" @click="refreshStatus" />
+            </div>
+          </q-card-section>
+        </q-card>
 
-            <q-card-section>
-              <div class="row q-col-gutter-md">
-                <!-- Status -->
-                <div class="col-6 col-sm-3">
-                  <div class="text-caption text-grey">Status</div>
-                  <q-badge :color="getStatusColor(booking.status)" class="text-capitalize">
-                    {{ booking.status }}
-                  </q-badge>
-                </div>
-                <!-- Payment -->
-                <div class="col-6 col-sm-3">
-                  <div class="text-caption text-grey">Payment</div>
-                  <q-badge :color="getStatusColor(booking.payment_status)" class="text-capitalize">
-                    {{ booking.payment_status }}
-                  </q-badge>
-                </div>
-                <!-- Passengers -->
-                <div class="col-6 col-sm-3">
-                  <div class="text-caption text-grey">Passengers</div>
-                  <div class="text-body1">{{ booking.total_passengers }}</div>
-                </div>
-                <!-- Total -->
-                <div class="col-6 col-sm-3">
-                  <div class="text-caption text-grey">Total Paid</div>
-                  <div class="text-body1 text-primary text-weight-bold">
-                    {{ formatCurrency(booking.total_amount) }}
-                  </div>
-                </div>
+        <!-- Booking Reference Card -->
+        <q-card class="q-mb-lg">
+          <q-card-section class="bg-primary text-white text-center">
+            <div class="text-caption reference-label">Booking Reference</div>
+            <div class="text-h3 text-weight-bold q-my-sm">{{ booking.booking_reference }}</div>
+            <div class="text-body2 row items-center justify-center q-gutter-x-sm no-print">
+              <span>Present this reference at the port for check-in</span>
+              <q-btn flat dense round size="sm" icon="mdi-content-copy" aria-label="Copy reference" @click="copyReference" />
+            </div>
+          </q-card-section>
+
+          <q-card-section>
+            <div class="row q-col-gutter-md">
+              <div class="col-6 col-sm-3">
+                <div class="text-caption text-grey">Status</div>
+                <q-badge :color="getStatusColor(booking.status)" :label="formatStatus(booking.status)" />
               </div>
-            </q-card-section>
-          </q-card>
-
-          <!-- Trip Details -->
-          <q-card class="q-mb-lg">
-            <q-card-section>
-              <div class="row items-center q-mb-md">
-                <q-icon name="mdi-ferry" size="md" color="primary" class="q-mr-sm" />
-                <div class="text-h6">Trip Details</div>
+              <div class="col-6 col-sm-3">
+                <div class="text-caption text-grey">Payment</div>
+                <q-badge :color="getStatusColor(booking.payment_status)" :label="formatStatus(booking.payment_status)" />
               </div>
-
-              <div class="row q-col-gutter-md">
-                <div class="col-12">
-                  <div class="row items-center justify-center text-center q-py-md">
-                    <div>
-                      <div class="text-h5 text-weight-bold">{{ booking.schedule?.route?.origin_port?.name }}</div>
-                      <div class="text-caption text-grey">Departure</div>
-                    </div>
-                    <div class="q-mx-lg">
-                      <q-icon name="mdi-arrow-right" size="lg" color="primary" />
-                      <div class="text-caption text-grey-6">{{ getDuration() }}</div>
-                    </div>
-                    <div>
-                      <div class="text-h5 text-weight-bold">{{ booking.schedule?.route?.destination_port?.name }}</div>
-                      <div class="text-caption text-grey">Arrival</div>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="col-6 col-sm-3">
-                  <div class="text-caption text-grey">Date</div>
-                  <div class="text-body1">
-                    {{ formatDate(booking.schedule?.departure_date || '', 'EEE, MMM d, yyyy') }}
-                  </div>
-                </div>
-                <div class="col-6 col-sm-3">
-                  <div class="text-caption text-grey">Departure</div>
-                  <div class="text-body1">{{ formatTime(booking.schedule?.departure_time || '') }}</div>
-                </div>
-                <div class="col-6 col-sm-3">
-                  <div class="text-caption text-grey">Arrival</div>
-                  <div class="text-body1">{{ formatTime(booking.schedule?.arrival_time || '') }}</div>
-                </div>
-                <div class="col-6 col-sm-3">
-                  <div class="text-caption text-grey">Vessel</div>
-                  <div class="text-body1">{{ booking.schedule?.vessel?.name }}</div>
-                </div>
+              <div class="col-6 col-sm-3">
+                <div class="text-caption text-grey">Passengers</div>
+                <div class="text-body1">{{ booking.total_passengers }}</div>
               </div>
-            </q-card-section>
-          </q-card>
+              <div class="col-6 col-sm-3">
+                <div class="text-caption text-grey">{{ booking.payment_status === 'paid' ? 'Total Paid' : 'Total Due' }}</div>
+                <div class="text-body1 text-primary text-weight-bold">{{ formatCurrency(booking.total_amount) }}</div>
+              </div>
+            </div>
+          </q-card-section>
+        </q-card>
 
-          <!-- Tickets -->
+        <!-- Trip Details -->
+        <q-card class="q-mb-lg">
+          <q-card-section>
+            <div class="row items-center q-mb-md">
+              <q-icon name="mdi-ferry" size="md" color="primary" class="q-mr-sm" />
+              <div class="text-h6">Trip Details</div>
+            </div>
+
+            <div class="row items-center justify-center text-center q-py-md">
+              <div class="col-5">
+                <div class="text-h6 text-weight-bold">{{ booking.schedule?.route?.origin_port?.name }}</div>
+                <div class="text-caption text-grey">{{ formatTime(booking.schedule?.departure_time) }}</div>
+              </div>
+              <div class="col-2">
+                <q-icon name="mdi-arrow-right" size="md" color="primary" />
+                <div class="text-caption text-grey-6">{{ formatTimeRange(booking.schedule?.departure_time, booking.schedule?.arrival_time) }}</div>
+              </div>
+              <div class="col-5">
+                <div class="text-h6 text-weight-bold">{{ booking.schedule?.route?.destination_port?.name }}</div>
+                <div class="text-caption text-grey">{{ formatTime(booking.schedule?.arrival_time) }}</div>
+              </div>
+            </div>
+
+            <q-separator class="q-mb-md" />
+
+            <div class="row q-col-gutter-md">
+              <div class="col-6 col-sm-4">
+                <div class="text-caption text-grey">Date</div>
+                <div class="text-body1">{{ formatDate(booking.schedule?.departure_date, 'EEE, MMM d, yyyy') }}</div>
+              </div>
+              <div class="col-6 col-sm-4">
+                <div class="text-caption text-grey">Vessel</div>
+                <div class="text-body1">{{ booking.schedule?.vessel?.name }}</div>
+              </div>
+              <div class="col-12 col-sm-4">
+                <div class="text-caption text-grey">Contact</div>
+                <div class="text-body1 ellipsis">{{ booking.contact_email }}</div>
+              </div>
+            </div>
+          </q-card-section>
+        </q-card>
+
+        <!-- Tickets -->
+        <template v-if="booking.passengers?.length">
           <div class="text-h6 q-mb-md">
-            <q-icon name="mdi-ticket-confirmation" class="q-mr-sm" />
-            Your Tickets
+            <q-icon name="mdi-ticket-confirmation-outline" class="q-mr-sm" />
+            {{ booking.payment_status === 'paid' ? 'Your Tickets' : 'Passengers' }}
           </div>
 
           <div class="row q-col-gutter-md q-mb-lg">
-            <div
-              v-for="passenger in booking.passengers"
-              :key="passenger.id"
-              class="col-12 col-sm-6"
-            >
+            <div v-for="passenger in booking.passengers" :key="passenger.id" class="col-12 col-sm-6">
               <q-card class="ticket-card">
                 <q-card-section class="bg-grey-2">
-                  <div class="row items-center">
-                    <q-avatar
-                      :color="getPassengerTypeColor(passenger.type)"
-                      text-color="white"
-                      size="45px"
-                    >
-                      <q-icon name="mdi-account" />
+                  <div class="row items-center no-wrap">
+                    <q-avatar :color="getPassengerTypeColor(passenger.type)" text-color="white" size="44px">
+                      <q-icon :name="getPassengerTypeIcon(passenger.type)" />
                     </q-avatar>
-                    <div class="q-ml-md">
+                    <div class="q-ml-md col">
                       <div class="text-subtitle1 text-weight-medium">
                         {{ passenger.first_name }} {{ passenger.last_name }}
                       </div>
-                      <div class="text-caption">
-                        <q-badge
-                          :color="getPassengerTypeColor(passenger.type)"
-                          class="text-capitalize q-mr-xs"
-                        >
-                          {{ passenger.type }}
-                        </q-badge>
-                        {{ passenger.accommodation_class?.name }}
+                      <div class="text-caption text-capitalize">
+                        {{ passenger.type }} · {{ passenger.accommodation_class?.name || 'Standard' }}
                       </div>
                     </div>
                   </div>
@@ -158,250 +140,243 @@
                   <div v-if="passenger.ticket?.qr_code_url" class="q-mb-md">
                     <q-img
                       :src="passenger.ticket.qr_code_url"
-                      width="180px"
-                      height="180px"
+                      width="160px"
+                      height="160px"
                       fit="contain"
                       class="rounded-borders"
                     />
                   </div>
-                  <div v-else class="q-pa-lg bg-grey-2 rounded-borders q-mb-md">
-                    <q-icon name="mdi-qrcode" size="100px" color="grey-5" />
+                  <div v-else class="q-pa-lg bg-grey-2 rounded-borders q-mb-md inline-block">
+                    <q-icon name="mdi-qrcode" size="80px" color="grey-5" />
                   </div>
 
-                  <!-- Ticket Number -->
                   <div class="text-caption text-grey">Ticket Number</div>
-                  <div class="text-h6 text-weight-bold q-mb-sm">
-                    {{ passenger.ticket?.ticket_number || 'Generating...' }}
+                  <div class="text-subtitle1 text-weight-bold q-mb-sm">
+                    {{ passenger.ticket?.ticket_number || ticketPlaceholder }}
                   </div>
 
-                  <!-- Boarding Status -->
-                  <q-badge
-                    :color="getStatusColor(passenger.boarding_status)"
-                    class="text-capitalize"
-                  >
-                    {{ formatBoardingStatus(passenger.boarding_status) }}
-                  </q-badge>
+                  <q-badge :color="getStatusColor(passenger.boarding_status)" :label="formatBoardingStatus(passenger.boarding_status)" />
                 </q-card-section>
 
                 <q-separator />
 
-                <q-card-actions align="center">
+                <q-card-actions align="center" class="no-print">
                   <q-btn
                     flat
                     color="primary"
-                    icon="mdi-download"
-                    label="Download"
-                    @click="downloadTicket(passenger.ticket?.id)"
+                    icon="mdi-ticket-outline"
+                    label="View ticket"
                     :disable="!passenger.ticket"
+                    @click="openTicket(passenger)"
                   />
-                  <q-btn
-                    flat
-                    color="primary"
-                    icon="mdi-share-variant"
-                    label="Share"
-                    @click="shareTicket(passenger)"
-                  />
+                  <q-btn flat color="primary" icon="mdi-share-variant-outline" label="Share" :disable="!passenger.ticket" @click="shareTicket(passenger)" />
                 </q-card-actions>
               </q-card>
             </div>
           </div>
-
-          <!-- Important Reminders -->
-          <q-card class="q-mb-lg bg-info-1">
-            <q-card-section>
-              <div class="row items-center q-mb-md">
-                <q-icon name="mdi-information" size="md" color="info" class="q-mr-sm" />
-                <div class="text-h6 text-info-9">Important Reminders</div>
-              </div>
-
-              <q-list dense class="text-info-9">
-                <q-item>
-                  <q-item-section avatar>
-                    <q-icon name="mdi-clock" color="info" />
-                  </q-item-section>
-                  <q-item-section>
-                    Please arrive at the port at least <strong>1 hour</strong> before departure time.
-                  </q-item-section>
-                </q-item>
-                <q-item>
-                  <q-item-section avatar>
-                    <q-icon name="mdi-card-account-details" color="info" />
-                  </q-item-section>
-                  <q-item-section>
-                    Bring a <strong>valid government-issued ID</strong> for check-in verification.
-                  </q-item-section>
-                </q-item>
-                <q-item>
-                  <q-item-section avatar>
-                    <q-icon name="mdi-qrcode-scan" color="info" />
-                  </q-item-section>
-                  <q-item-section>
-                    Have your <strong>QR code</strong> or <strong>booking reference</strong> ready for scanning.
-                  </q-item-section>
-                </q-item>
-                <q-item>
-                  <q-item-section avatar>
-                    <q-icon name="mdi-email" color="info" />
-                  </q-item-section>
-                  <q-item-section>
-                    Check your email for a copy of your tickets and trip details.
-                  </q-item-section>
-                </q-item>
-              </q-list>
-            </q-card-section>
-          </q-card>
-
-          <!-- Action Buttons -->
-          <div class="row q-gutter-md justify-center q-mb-xl">
-            <q-btn
-              outline
-              color="primary"
-              icon="mdi-email"
-              label="Resend Email"
-              @click="resendEmail"
-              :loading="resending"
-            />
-            <q-btn
-              outline
-              color="primary"
-              icon="mdi-printer"
-              label="Print Tickets"
-              @click="printTickets"
-            />
-            <q-btn
-              outline
-              color="primary"
-              icon="mdi-calendar-plus"
-              label="Add to Calendar"
-              @click="addToCalendar"
-            />
-          </div>
-
-          <!-- Back to Home -->
-          <div class="text-center">
-            <q-btn
-              color="primary"
-              size="lg"
-              label="Back to Home"
-              icon="mdi-home"
-              :to="{ name: 'home' }"
-              class="q-px-xl"
-            />
-            <div class="q-mt-md">
-              <router-link :to="{ name: 'my-bookings' }" class="text-primary">
-                View My Bookings
-              </router-link>
-            </div>
-          </div>
         </template>
 
-        <!-- Error State -->
-        <div v-else class="text-center q-py-xl">
-          <q-icon name="mdi-alert-circle" size="80px" color="negative" />
-          <div class="text-h6 q-mt-lg">Booking Not Found</div>
-          <div class="text-body2 text-grey-7 q-mt-sm">
-            We couldn't find your booking. Please check your booking reference.
+        <!-- Important Reminders -->
+        <q-card v-if="booking.status === 'confirmed'" class="q-mb-lg bg-blue-1">
+          <q-card-section>
+            <div class="row items-center q-mb-md">
+              <q-icon name="mdi-information-outline" size="md" color="info" class="q-mr-sm" />
+              <div class="text-h6 text-blue-10">Before you travel</div>
+            </div>
+
+            <q-list dense class="text-blue-10">
+              <q-item>
+                <q-item-section avatar>
+                  <q-icon name="mdi-clock-outline" color="info" />
+                </q-item-section>
+                <q-item-section>Arrive at the port at least <strong>1 hour</strong> before departure.</q-item-section>
+              </q-item>
+              <q-item>
+                <q-item-section avatar>
+                  <q-icon name="mdi-card-account-details-outline" color="info" />
+                </q-item-section>
+                <q-item-section>Bring a <strong>valid government-issued ID</strong> for check-in.</q-item-section>
+              </q-item>
+              <q-item>
+                <q-item-section avatar>
+                  <q-icon name="mdi-qrcode-scan" color="info" />
+                </q-item-section>
+                <q-item-section>Have your <strong>QR code</strong> or <strong>booking reference</strong> ready for scanning.</q-item-section>
+              </q-item>
+              <q-item>
+                <q-item-section avatar>
+                  <q-icon name="mdi-email-outline" color="info" />
+                </q-item-section>
+                <q-item-section>A copy of your tickets was emailed to <strong>{{ booking.contact_email }}</strong>.</q-item-section>
+              </q-item>
+            </q-list>
+          </q-card-section>
+        </q-card>
+
+        <!-- Action Buttons -->
+        <div class="row q-col-gutter-sm justify-center q-mb-xl no-print">
+          <div v-if="booking.status === 'confirmed'" class="col-12 col-sm-auto">
+            <q-btn outline color="primary" icon="mdi-printer-outline" label="Print" class="full-width" @click="printTickets" />
           </div>
-          <q-btn
-            color="primary"
-            label="Back to Home"
-            class="q-mt-lg"
-            :to="{ name: 'home' }"
-          />
+          <div v-if="booking.status === 'confirmed'" class="col-12 col-sm-auto">
+            <q-btn outline color="primary" icon="mdi-calendar-plus" label="Add to calendar" class="full-width" @click="addToCalendar" />
+          </div>
+          <div class="col-12 col-sm-auto">
+            <q-btn
+              outline
+              color="primary"
+              icon="mdi-ticket-confirmation-outline"
+              label="Booking details"
+              class="full-width"
+              :to="{ name: 'booking-details', params: { reference: booking.booking_reference } }"
+            />
+          </div>
         </div>
+
+        <!-- Back to Home -->
+        <div class="text-center no-print">
+          <q-btn color="primary" unelevated size="lg" label="Back to home" icon="mdi-home-outline" :to="{ name: 'home' }" class="q-px-xl" />
+          <div v-if="authStore.isAuthenticated" class="q-mt-md">
+            <router-link :to="{ name: 'my-bookings' }" class="text-primary">View my bookings</router-link>
+          </div>
+        </div>
+      </template>
+
+      <!-- Error State -->
+      <div v-else class="text-center q-py-xl">
+        <q-icon name="mdi-alert-circle-outline" size="80px" color="negative" />
+        <div class="text-h6 q-mt-lg">Booking not found</div>
+        <div class="text-body2 text-grey-7 q-mt-sm">
+          We couldn't find this booking. Please check your booking reference.
+        </div>
+        <q-btn color="primary" unelevated label="Back to home" class="q-mt-lg" :to="{ name: 'home' }" />
       </div>
     </div>
+
+    <TicketDialog v-model="ticketDialog" :booking="booking" :passenger="selectedPassenger" />
   </q-page>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { useRoute } from 'vue-router';
+import { copyToClipboard } from 'quasar';
 import { useBookingStore } from '@/stores/booking';
+import { useAuthStore } from '@/stores/auth';
 import { useNotificationStore } from '@/stores/notification';
 import { useFormatters } from '@/composables/useFormatters';
 import { passengerService } from '@/services';
+import TicketDialog from '@/components/TicketDialog.vue';
 import type { Booking, Passenger } from '@/types';
 
 const route = useRoute();
 const bookingStore = useBookingStore();
+const authStore = useAuthStore();
 const notify = useNotificationStore();
-const { formatCurrency, formatDate, formatTime, getStatusColor, getPassengerTypeColor, formatDuration } = useFormatters();
+const {
+  formatCurrency,
+  formatDate,
+  formatTime,
+  formatTimeRange,
+  formatStatus,
+  getStatusColor,
+  getPassengerTypeColor,
+  getPassengerTypeIcon,
+} = useFormatters();
 
 // State
 const loading = ref(false);
-const resending = ref(false);
+const loadingMessage = ref('Confirming your payment...');
+const checking = ref(false);
 const booking = ref<Booking | null>(null);
+const ticketDialog = ref(false);
+const selectedPassenger = ref<Passenger | null>(null);
 
 // Computed
 const bookingReference = computed(() => route.params.reference as string);
 
-// Methods
-function getDuration(): string {
-  if (!booking.value?.schedule) return '-';
-  const schedule = booking.value.schedule;
-  const [depH, depM] = schedule.departure_time.split(':').map(Number);
-  const [arrH, arrM] = schedule.arrival_time.split(':').map(Number);
-  let minutes = (arrH * 60 + arrM) - (depH * 60 + depM);
-  if (minutes < 0) minutes += 24 * 60;
-  return formatDuration(minutes);
-}
+const ticketPlaceholder = computed(() => {
+  const status = booking.value?.status;
+  if (status === 'confirmed') return 'Generating...';
+  if (status === 'pending') return 'Issued after payment';
+  return 'Not issued';
+});
 
+const isAwaitingPayment = computed(
+  () => booking.value?.status === 'pending' && booking.value?.payment_status !== 'paid'
+);
+
+const headerState = computed(() => {
+  const b = booking.value;
+  if (!b) return { color: 'grey', icon: 'mdi-help', title: '', subtitle: '' };
+  if (b.status === 'confirmed') {
+    return {
+      color: 'positive',
+      icon: 'mdi-check',
+      title: 'Booking Confirmed!',
+      subtitle: `Your payment went through. A confirmation email is on its way to ${b.contact_email}.`,
+    };
+  }
+  if (b.status === 'cancelled') {
+    return { color: 'negative', icon: 'mdi-close', title: 'Booking Cancelled', subtitle: 'This booking has been cancelled.' };
+  }
+  if (b.status === 'expired' || b.payment_status === 'failed') {
+    return {
+      color: 'negative',
+      icon: 'mdi-timer-off-outline',
+      title: 'Payment Not Completed',
+      subtitle: 'The reservation expired before payment was received. Please make a new booking.',
+    };
+  }
+  return {
+    color: 'warning',
+    icon: 'mdi-clock-outline',
+    title: 'Payment Pending',
+    subtitle: 'We have your booking details but have not received the payment yet.',
+  };
+});
+
+// Methods
 function formatBoardingStatus(status: string): string {
   const labels: Record<string, string> = {
-    pending: 'Not Checked In',
-    checked_in: 'Checked In',
+    pending: 'Not checked in',
+    checked_in: 'Checked in',
     boarded: 'Boarded',
-    no_show: 'No Show',
+    no_show: 'No show',
   };
   return labels[status] || status;
 }
 
-async function downloadTicket(ticketId?: number) {
-  if (!ticketId) return;
-  
+function openTicket(passenger: Passenger) {
+  selectedPassenger.value = passenger;
+  ticketDialog.value = true;
+}
+
+async function copyReference() {
+  if (!booking.value) return;
   try {
-    const blob = await passengerService.downloadTicket(ticketId);
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `ticket-${ticketId}.pdf`;
-    document.body.appendChild(a);
-    a.click();
-    window.URL.revokeObjectURL(url);
-    document.body.removeChild(a);
-  } catch (error) {
-    notify.apiError(error);
+    await copyToClipboard(booking.value.booking_reference);
+    notify.success('Booking reference copied');
+  } catch {
+    notify.error('Could not copy to clipboard');
   }
 }
 
-function shareTicket(passenger: Passenger) {
+async function shareTicket(passenger: Passenger) {
+  const text = `Ferry ticket for ${passenger.first_name} ${passenger.last_name}\nTicket: ${passenger.ticket?.ticket_number}\nBooking: ${booking.value?.booking_reference}`;
   if (navigator.share) {
-    navigator.share({
-      title: 'Ferry Ticket',
-      text: `Ferry ticket for ${passenger.first_name} ${passenger.last_name}\nTicket: ${passenger.ticket?.ticket_number}\nBooking: ${booking.value?.booking_reference}`,
-      url: window.location.href,
-    }).catch(() => {
-      // User cancelled or share failed
-    });
-  } else {
-    // Fallback: copy to clipboard
-    const text = `Ferry Ticket\nPassenger: ${passenger.first_name} ${passenger.last_name}\nTicket: ${passenger.ticket?.ticket_number}\nBooking: ${booking.value?.booking_reference}`;
-    navigator.clipboard.writeText(text);
-    notify.success('Ticket details copied to clipboard');
+    try {
+      await navigator.share({ title: 'Ferry Ticket', text, url: window.location.href });
+    } catch {
+      // User cancelled the share sheet
+    }
+    return;
   }
-}
-
-async function resendEmail() {
-  resending.value = true;
   try {
-    // In a real implementation, this would call an API endpoint
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    notify.success('Confirmation email sent successfully');
-  } catch (error) {
-    notify.apiError(error);
-  } finally {
-    resending.value = false;
+    await copyToClipboard(text);
+    notify.success('Ticket details copied to clipboard');
+  } catch {
+    notify.error('Could not copy to clipboard');
   }
 }
 
@@ -415,14 +390,15 @@ function addToCalendar() {
   const schedule = booking.value.schedule;
   const startDate = new Date(`${schedule.departure_date}T${schedule.departure_time}`);
   const endDate = new Date(`${schedule.departure_date}T${schedule.arrival_time}`);
-  
+  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) return;
+
   // Handle next day arrival
   if (endDate < startDate) {
     endDate.setDate(endDate.getDate() + 1);
   }
 
   const formatCalDate = (d: Date) => d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-  
+
   const event = {
     title: `Ferry: ${schedule.route?.origin_port?.name} to ${schedule.route?.destination_port?.name}`,
     start: formatCalDate(startDate),
@@ -431,37 +407,62 @@ function addToCalendar() {
     location: schedule.route?.origin_port?.name,
   };
 
-  // Google Calendar URL
   const gcalUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(event.title)}&dates=${event.start}/${event.end}&details=${encodeURIComponent(event.description)}&location=${encodeURIComponent(event.location || '')}`;
-  
-  window.open(gcalUrl, '_blank');
+
+  window.open(gcalUrl, '_blank', 'noopener');
 }
 
-async function loadBooking() {
-  if (!bookingReference.value) {
-    // Try to get from store
-    if (bookingStore.currentBooking) {
-      booking.value = bookingStore.currentBooking;
-      return;
-    }
-    return;
-  }
-
-  loading.value = true;
+async function refreshStatus() {
+  checking.value = true;
   try {
-    // First verify payment status (this will confirm booking if payment succeeded)
     await passengerService.verifyPaymentStatus(bookingReference.value);
-    
-    // Then load the full booking details
     booking.value = await passengerService.getBooking(bookingReference.value);
-    bookingStore.setCurrentBooking(booking.value);
-    
-    // If tickets still not generated, poll a few times
-    if (booking.value.passengers?.some(p => !p.ticket)) {
-      await pollForTickets();
+    if (booking.value.status === 'confirmed') {
+      notify.success('Payment confirmed!');
+      finishBooking();
+    } else {
+      notify.info('Payment has not been received yet');
     }
   } catch (error) {
     notify.apiError(error);
+  } finally {
+    checking.value = false;
+  }
+}
+
+/** The booking is done, so the in-progress booking state must not leak into the next trip. */
+function finishBooking() {
+  if (booking.value) {
+    bookingStore.setCurrentBooking(booking.value);
+  }
+  bookingStore.reset();
+}
+
+async function loadBooking() {
+  if (!bookingReference.value) return;
+
+  loading.value = true;
+  try {
+    // Verifying first lets the API confirm the booking if PayMongo already took the payment
+    try {
+      await passengerService.verifyPaymentStatus(bookingReference.value);
+    } catch {
+      // Verification is best effort; the booking itself tells us the state
+    }
+
+    loadingMessage.value = 'Loading your booking...';
+    booking.value = await passengerService.getBooking(bookingReference.value);
+
+    // Tickets are generated right after confirmation; poll briefly if they lag behind
+    if (booking.value.status === 'confirmed' && booking.value.passengers?.some((p) => !p.ticket)) {
+      await pollForTickets();
+    }
+
+    if (booking.value.status === 'confirmed') {
+      finishBooking();
+    }
+  } catch (error) {
+    notify.apiError(error, 'We could not load this booking');
   } finally {
     loading.value = false;
   }
@@ -469,15 +470,10 @@ async function loadBooking() {
 
 async function pollForTickets(attempts = 3) {
   for (let i = 0; i < attempts; i++) {
-    await new Promise(resolve => setTimeout(resolve, 2000)); // Wait 2 seconds
-    
+    await new Promise((resolve) => setTimeout(resolve, 2000));
     try {
       booking.value = await passengerService.getBooking(bookingReference.value);
-      
-      // Check if all passengers have tickets
-      if (booking.value.passengers?.every(p => p.ticket)) {
-        break;
-      }
+      if (booking.value.passengers?.every((p) => p.ticket)) break;
     } catch {
       // Ignore errors during polling
     }
@@ -485,23 +481,23 @@ async function pollForTickets(attempts = 3) {
 }
 
 onMounted(() => {
+  bookingStore.initialize();
   loadBooking();
 });
 </script>
 
 <style lang="scss" scoped>
-.ticket-card {
-  transition: all 0.2s ease;
-
-  &:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
-  }
+.reference-label {
+  opacity: 0.8;
 }
 
-@media print {
-  .q-btn {
-    display: none !important;
+.ticket-card {
+  transition: box-shadow 0.2s ease;
+
+  @media (hover: hover) {
+    &:hover {
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    }
   }
 }
 </style>

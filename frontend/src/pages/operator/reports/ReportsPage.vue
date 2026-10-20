@@ -1,6 +1,6 @@
 <template>
   <q-page class="q-pa-md">
-    <div class="row items-center q-mb-lg">
+    <div class="page-header">
       <div class="col">
         <h1 class="text-h4 q-mb-none">Reports & Analytics</h1>
         <p class="text-grey-7 q-mb-none">View business analytics and performance metrics</p>
@@ -144,7 +144,7 @@
                   </div>
                 </div>
                 <div class="row q-mt-xs">
-                  <div class="col text-caption text-grey text-center" v-for="(label, i) in report.bookings_trend.labels.filter((_, j) => j % Math.ceil(report.bookings_trend.labels.length / 7) === 0)" :key="i">
+                  <div class="col text-caption text-grey text-center" v-for="(label, i) in trendAxisLabels" :key="i">
                     {{ label }}
                   </div>
                 </div>
@@ -193,9 +193,7 @@
               <q-list dense separator>
                 <q-item v-for="(count, status) in report.bookings_by_status" :key="status">
                   <q-item-section>
-                    <q-badge :color="getStatusColor(status)" class="q-pa-sm text-capitalize">
-                      {{ status }}
-                    </q-badge>
+                    <q-badge :color="getStatusColor(String(status))" class="q-pa-sm" :label="formatStatus(String(status))" />
                   </q-item-section>
                   <q-item-section side>
                     <span class="text-weight-bold">{{ count }}</span>
@@ -278,7 +276,7 @@
                 </q-item>
                 <q-item>
                   <q-item-section avatar>
-                    <q-icon name="mdi-account-child" color="info" />
+                    <q-icon name="mdi-human-child" color="secondary" />
                   </q-item-section>
                   <q-item-section>Children</q-item-section>
                   <q-item-section side>
@@ -287,7 +285,7 @@
                 </q-item>
                 <q-item>
                   <q-item-section avatar>
-                    <q-icon name="mdi-baby-carriage" color="pink" />
+                    <q-icon name="mdi-baby-face-outline" color="accent" />
                   </q-item-section>
                   <q-item-section>Infants</q-item-section>
                   <q-item-section side>
@@ -329,9 +327,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
+import { format, subDays } from 'date-fns';
 import { useNotificationStore } from '@/stores/notification';
 import { operatorService } from '@/services';
+import { useFormatters } from '@/composables/useFormatters';
 import type { ReportsData } from '@/services/operator.service';
 
 const notify = useNotificationStore();
@@ -339,9 +339,17 @@ const notify = useNotificationStore();
 // State
 const loading = ref(false);
 const period = ref('30');
-const dateFrom = ref(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]);
-const dateTo = ref(new Date().toISOString().split('T')[0]);
+const dateFrom = ref(format(subDays(new Date(), 30), 'yyyy-MM-dd'));
+const dateTo = ref(format(new Date(), 'yyyy-MM-dd'));
+const { formatDate, formatStatus, getStatusColor } = useFormatters();
 const report = ref<ReportsData | null>(null);
+
+/** At most seven evenly spaced labels under the bookings chart. */
+const trendAxisLabels = computed(() => {
+  const labels = report.value?.bookings_trend.labels || [];
+  const step = Math.max(1, Math.ceil(labels.length / 7));
+  return labels.filter((_, j) => j % step === 0);
+});
 
 // Helpers
 function formatCurrency(amount: number): string {
@@ -354,22 +362,7 @@ function formatCurrency(amount: number): string {
 }
 
 function formatDisplayDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
-}
-
-function getStatusColor(status: string): string {
-  const colors: Record<string, string> = {
-    pending: 'warning',
-    confirmed: 'positive',
-    cancelled: 'negative',
-    completed: 'info',
-    expired: 'grey',
-  };
-  return colors[status] || 'grey';
+  return formatDate(dateStr, 'MMM d, yyyy');
 }
 
 function getBarHeight(value: number, data: number[]): number {
@@ -380,8 +373,8 @@ function getBarHeight(value: number, data: number[]): number {
 function setDateRange(days: number) {
   period.value = days.toString();
   const now = new Date();
-  dateTo.value = now.toISOString().split('T')[0];
-  dateFrom.value = new Date(now.getTime() - days * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+  dateTo.value = format(now, 'yyyy-MM-dd');
+  dateFrom.value = format(subDays(now, days), 'yyyy-MM-dd');
   loadReports();
 }
 

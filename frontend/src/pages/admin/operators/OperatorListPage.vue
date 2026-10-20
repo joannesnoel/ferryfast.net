@@ -1,14 +1,16 @@
 <template>
   <q-page class="q-pa-md">
     <!-- Header -->
-    <div class="row items-center q-mb-lg">
+    <div class="page-header">
       <div class="col">
         <h1 class="text-h4 q-my-none">Operator Management</h1>
         <p class="text-grey-7 q-mb-none">Manage ferry operators on the platform</p>
       </div>
-      <div class="col-auto">
+      <div class="col-12 col-sm-auto">
         <q-btn
           color="primary"
+          unelevated
+          class="full-width"
           icon="mdi-plus"
           label="Add Operator"
           :to="{ name: 'admin-operator-create' }"
@@ -112,11 +114,7 @@
         <!-- Status Column -->
         <template #body-cell-status="props">
           <q-td :props="props">
-            <q-badge
-              :color="getStatusColor(props.row.status)"
-              :label="props.row.status"
-              class="text-capitalize"
-            />
+            <q-badge :color="getStatusColor(props.row.status)" :label="formatStatus(props.row.status)" />
           </q-td>
         </template>
 
@@ -136,7 +134,7 @@
               dense
               round
               color="primary"
-              icon="mdi-eye"
+              icon="mdi-eye-outline"
               @click="viewOperator(props.row)"
             >
               <q-tooltip>View Details</q-tooltip>
@@ -230,7 +228,7 @@
 
     <!-- Delete Confirmation Dialog -->
     <q-dialog v-model="showDeleteDialog" persistent>
-      <q-card style="min-width: 350px">
+      <q-card style="width: 350px; max-width: 100%">
         <q-card-section class="row items-center">
           <q-avatar icon="mdi-alert" color="negative" text-color="white" />
           <span class="q-ml-sm text-h6">Delete Operator</span>
@@ -259,8 +257,11 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
-import { useQuasar, type QTableColumn, type QTableRequestProps } from 'quasar';
+import { useQuasar, type QTableColumn, type QTableProps } from 'quasar';
+
+type QTableRequestProps = Parameters<NonNullable<QTableProps['onRequest']>>[0];
 import { adminService } from '@/services/admin.service';
+import { useFormatters } from '@/composables/useFormatters';
 import type { Operator } from '@/types';
 
 const router = useRouter();
@@ -447,34 +448,7 @@ async function deleteOperator() {
 }
 
 // Helpers
-function getStatusColor(status: string): string {
-  const colors: Record<string, string> = {
-    active: 'positive',
-    suspended: 'warning',
-    inactive: 'negative',
-  };
-  return colors[status] || 'grey';
-}
-
-function formatDate(dateString: string): string {
-  return new Date(dateString).toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
-}
-
-function formatTimeAgo(dateString: string): string {
-  const date = new Date(dateString);
-  const now = new Date();
-  const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
-  
-  if (diffInSeconds < 60) return 'just now';
-  if (diffInSeconds < 3600) return `${Math.floor(diffInSeconds / 60)}m ago`;
-  if (diffInSeconds < 86400) return `${Math.floor(diffInSeconds / 3600)}h ago`;
-  if (diffInSeconds < 2592000) return `${Math.floor(diffInSeconds / 86400)}d ago`;
-  return `${Math.floor(diffInSeconds / 2592000)}mo ago`;
-}
+const { formatDate, formatRelative: formatTimeAgo, formatStatus, getStatusColor } = useFormatters();
 
 onMounted(() => {
   fetchOperators();

@@ -34,14 +34,17 @@ export const useAuthStore = defineStore('auth', () => {
       token.value = storedToken;
       user.value = storedUser;
 
-      // Verify token is still valid
+      // Verify token is still valid. Only drop the session when the API
+      // explicitly rejects the token; a network blip should not log users out.
       try {
         const freshUser = await authService.getMe();
         user.value = freshUser;
         LocalStorage.set(USER_KEY, freshUser);
-      } catch {
-        // Token is invalid, clear auth
-        logout();
+      } catch (error) {
+        const status = (error as { response?: { status?: number } })?.response?.status;
+        if (status === 401 || status === 403) {
+          clearAuth();
+        }
       }
     }
 
@@ -89,9 +92,24 @@ export const useAuthStore = defineStore('auth', () => {
       const freshUser = await authService.getMe();
       user.value = freshUser;
       LocalStorage.set(USER_KEY, freshUser);
-    } catch {
-      logout();
+    } catch (error) {
+      const status = (error as { response?: { status?: number } })?.response?.status;
+      if (status === 401 || status === 403) {
+        clearAuth();
+      }
     }
+  }
+
+  /** Where this user's "home" is after login. */
+  function homeRoute(): { name: string } {
+    if (isSuperAdmin.value) return { name: 'admin-dashboard' };
+    if (isOperator.value) return { name: 'operator-dashboard' };
+    return { name: 'home' };
+  }
+
+  function setUser(newUser: User) {
+    user.value = newUser;
+    LocalStorage.set(USER_KEY, newUser);
   }
 
   function setAuth(newUser: User, newToken: string) {
@@ -137,6 +155,9 @@ export const useAuthStore = defineStore('auth', () => {
     register,
     logout,
     refreshUser,
+    setUser,
+    clearAuth,
+    homeRoute,
     hasPermission,
     hasAnyPermission,
   };

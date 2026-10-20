@@ -1,0 +1,16 @@
+# Garage's anonymous "web" endpoint (port 3902) is not exposed by the shared
+# garage-s3 Service, so expose it here. The backend nginx proxies /storage/
+# to it with Host: <bucket>.web.garage.localhost (website access must be
+# enabled on the bucket: `garage bucket website --allow ferryfast`).
+apiVersion: v1
+kind: Service
+metadata:
+  name: garage-web
+  namespace: garage
+spec:
+  selector:
+    app: garage
+  ports:
+    - name: web
+      port: 3902
+      targetPort: 3902

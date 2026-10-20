@@ -1,12 +1,12 @@
 <template>
   <q-page class="q-pa-md">
-    <div class="row items-center q-mb-lg">
+    <div class="page-header">
       <div class="col">
         <h1 class="text-h4 q-mb-none">Ports</h1>
         <p class="text-grey-7 q-mb-none">Manage departure and arrival ports</p>
       </div>
-      <div class="col-auto">
-        <q-btn color="primary" icon="mdi-plus" label="Add Port" :to="{ name: 'operator-port-create' }" />
+      <div class="col-12 col-sm-auto">
+        <q-btn color="primary" unelevated class="full-width" icon="mdi-plus" label="Add Port" :to="{ name: 'operator-port-create' }" />
       </div>
     </div>
 
@@ -49,9 +49,7 @@
       >
         <template #body-cell-status="props">
           <q-td :props="props">
-            <q-badge :color="props.value === 'active' ? 'positive' : 'grey'">
-              {{ props.value }}
-            </q-badge>
+            <q-badge :color="props.value === 'active' ? 'positive' : 'grey-6'" :label="props.value === 'active' ? 'Active' : 'Inactive'" />
           </q-td>
         </template>
         <template #body-cell-location="props">
@@ -94,7 +92,7 @@
 
     <!-- Delete Confirmation Dialog -->
     <q-dialog v-model="deleteDialog">
-      <q-card style="min-width: 350px">
+      <q-card style="width: 350px; max-width: 100%">
         <q-card-section>
           <div class="text-h6">Confirm Delete</div>
         </q-card-section>

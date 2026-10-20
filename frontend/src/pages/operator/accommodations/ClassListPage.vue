@@ -1,12 +1,12 @@
 <template>
   <q-page class="q-pa-md">
-    <div class="row items-center q-mb-lg">
+    <div class="page-header">
       <div class="col">
         <h1 class="text-h4 q-mb-none">Accommodation Classes</h1>
         <p class="text-grey-7 q-mb-none">Manage accommodation types and pricing tiers</p>
       </div>
-      <div class="col-auto">
-        <q-btn color="primary" icon="mdi-plus" label="Add Class" @click="openAddDialog" />
+      <div class="col-12 col-sm-auto">
+        <q-btn color="primary" unelevated class="full-width" icon="mdi-plus" label="Add Class" @click="openAddDialog" />
       </div>
     </div>
 
@@ -54,7 +54,7 @@
         </template>
         <template #no-data>
           <div class="full-width row flex-center text-grey-6 q-pa-lg">
-            <q-icon name="mdi-sofa" size="2em" class="q-mr-sm" />
+            <q-icon name="mdi-seat-outline" size="2em" class="q-mr-sm" />
             <span>No accommodation classes found</span>
           </div>
         </template>
@@ -63,7 +63,7 @@
 
     <!-- Add/Edit Dialog -->
     <q-dialog v-model="dialog" persistent>
-      <q-card style="min-width: 450px">
+      <q-card style="width: 450px; max-width: 100%">
         <q-card-section>
           <div class="text-h6">{{ editingClass ? 'Edit Class' : 'Add Class' }}</div>
         </q-card-section>
@@ -74,9 +74,13 @@
           <q-input v-model.number="form.default_price" label="Default Price" outlined type="number" min="0" prefix="PHP" />
           <div class="row q-col-gutter-md">
             <div class="col-6">
-              <q-input v-model="form.color_code" label="Color Code" outlined hint="e.g., #3498db">
+              <q-input v-model="form.color_code" label="Color" outlined hint="Used on seat badges">
                 <template #append>
-                  <div :style="{ backgroundColor: form.color_code, width: '24px', height: '24px', borderRadius: '4px' }"></div>
+                  <q-icon name="mdi-palette-outline" class="cursor-pointer" :style="{ color: form.color_code }">
+                    <q-popup-proxy cover transition-show="scale" transition-hide="scale">
+                      <q-color v-model="form.color_code" no-header-tabs default-view="palette" format-model="hex" />
+                    </q-popup-proxy>
+                  </q-icon>
                 </template>
               </q-input>
             </div>
@@ -105,7 +109,7 @@
 
     <!-- Delete Confirmation Dialog -->
     <q-dialog v-model="deleteDialog">
-      <q-card style="min-width: 350px">
+      <q-card style="width: 350px; max-width: 100%">
         <q-card-section>
           <div class="text-h6">Confirm Delete</div>
         </q-card-section>

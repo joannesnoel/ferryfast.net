@@ -78,6 +78,20 @@ class Operator extends Model
     }
 
     // Helpers
+    /**
+     * Admin screens link by numeric id while public URLs use the uuid; accept both.
+     */
+    public function resolveRouteBinding($value, $field = null)
+    {
+        if ($field) {
+            return $this->where($field, $value)->first();
+        }
+
+        return is_numeric($value)
+            ? $this->where('id', (int) $value)->first()
+            : $this->where('uuid', $value)->first();
+    }
+
     public function isActive(): bool
     {
         return $this->status === 'active';

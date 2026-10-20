@@ -270,8 +270,12 @@ async function startScanning() {
     mediaStream = videoRef.value.srcObject as MediaStream;
     checkFlashCapability();
   } catch (error) {
-    console.error('Start scanning error:', error);
     isScanning.value = false;
+    if ((error as Error).name === 'NotAllowedError') {
+      permissionDenied.value = true;
+      return;
+    }
+    console.error('Start scanning error:', error);
     emit('error', error as Error);
   }
 }

@@ -1,7 +1,7 @@
 <template>
   <q-page class="q-pa-md">
     <!-- Header -->
-    <div class="row items-center q-mb-lg">
+    <div class="page-header">
       <div class="col">
         <h1 class="text-h4 q-my-none">Fee Configuration</h1>
         <p class="text-grey-7 q-mb-none">Manage platform commission settings</p>
@@ -17,22 +17,23 @@
       <!-- Default Fee Configuration -->
       <q-card class="q-mb-lg">
         <q-card-section>
-          <div class="row items-center">
-            <div class="text-h6">Default Fee Configuration</div>
-            <q-space />
-            <q-badge color="primary" label="Applied to new operators" />
+          <div class="row items-center q-col-gutter-sm">
+            <div class="col text-h6">Default Fee Configuration</div>
+            <div class="col-auto">
+              <q-badge color="primary" label="Applied to new operators" />
+            </div>
           </div>
-          <p class="text-caption text-grey-7 q-mt-xs">
-            These settings will be applied to all new operators by default
+          <p class="text-caption text-grey-7 q-mt-xs q-mb-none">
+            Used for operators that do not have their own fee configuration.
           </p>
         </q-card-section>
 
         <q-separator />
 
         <q-card-section>
-          <q-form @submit="saveDefaultConfig" ref="defaultFormRef">
+          <q-form ref="defaultFormRef" @submit="saveDefaultConfig">
             <div class="row q-col-gutter-md">
-              <div class="col-12 col-md-6">
+              <div class="col-12 col-md-4">
                 <q-select
                   v-model="defaultConfig.fee_type"
                   :options="feeTypeOptions"
@@ -40,13 +41,13 @@
                   outlined
                   emit-value
                   map-options
-                  :rules="[val => !!val || 'Fee type is required']"
+                  :rules="[(val) => !!val || 'Fee type is required']"
                 />
               </div>
 
-              <div class="col-12 col-md-6" v-if="defaultConfig.fee_type === 'percentage'">
+              <div v-if="defaultConfig.fee_type !== 'fixed'" class="col-12 col-md-4">
                 <q-input
-                  v-model.number="defaultConfig.fee_percentage"
+                  v-model.number="defaultConfig.percentage_rate"
                   label="Fee Percentage"
                   type="number"
                   step="0.01"
@@ -54,126 +55,30 @@
                   max="100"
                   outlined
                   suffix="%"
-                  :rules="[
-                    val => val >= 0 || 'Must be 0 or greater',
-                    val => val <= 100 || 'Cannot exceed 100%'
-                  ]"
+                  :rules="[(val) => val >= 0 || 'Must be 0 or greater', (val) => val <= 100 || 'Cannot exceed 100%']"
                 />
               </div>
 
-              <div class="col-12 col-md-6" v-if="defaultConfig.fee_type === 'fixed'">
+              <div v-if="defaultConfig.fee_type !== 'percentage'" class="col-12 col-md-4">
                 <q-input
-                  v-model.number="defaultConfig.fee_fixed"
-                  label="Fixed Fee"
+                  v-model.number="defaultConfig.fixed_fee"
+                  label="Fixed Fee per Booking"
                   type="number"
                   step="0.01"
                   min="0"
                   outlined
-                  prefix="PHP"
-                  :rules="[val => val >= 0 || 'Must be 0 or greater']"
-                />
-              </div>
-
-              <div class="col-12 col-md-6">
-                <q-input
-                  v-model.number="defaultConfig.min_fee"
-                  label="Minimum Fee"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  outlined
-                  prefix="PHP"
-                  hint="Minimum fee charged per booking"
-                />
-              </div>
-
-              <div class="col-12 col-md-6">
-                <q-input
-                  v-model.number="defaultConfig.max_fee"
-                  label="Maximum Fee (Optional)"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  outlined
-                  prefix="PHP"
-                  hint="Leave empty for no maximum"
-                  clearable
+                  prefix="₱"
+                  :rules="[(val) => val >= 0 || 'Must be 0 or greater']"
                 />
               </div>
             </div>
 
-            <!-- Fee Tiers (if tiered) -->
-            <div v-if="defaultConfig.fee_type === 'tiered'" class="q-mt-md">
-              <div class="text-subtitle2 q-mb-sm">Fee Tiers</div>
-              <div class="text-caption text-grey-7 q-mb-md">
-                Define commission rates based on booking amount ranges
-              </div>
-
-              <div v-for="(tier, index) in defaultConfig.fee_tiers" :key="index" class="row q-col-gutter-sm q-mb-sm items-center">
-                <div class="col-12 col-sm-3">
-                  <q-input
-                    v-model.number="tier.min"
-                    label="Min Amount"
-                    type="number"
-                    dense
-                    outlined
-                    prefix="PHP"
-                  />
-                </div>
-                <div class="col-12 col-sm-3">
-                  <q-input
-                    v-model.number="tier.max"
-                    label="Max Amount"
-                    type="number"
-                    dense
-                    outlined
-                    prefix="PHP"
-                    :placeholder="index === defaultConfig.fee_tiers.length - 1 ? 'No limit' : ''"
-                  />
-                </div>
-                <div class="col-12 col-sm-3">
-                  <q-input
-                    v-model.number="tier.fee"
-                    label="Fee %"
-                    type="number"
-                    step="0.01"
-                    dense
-                    outlined
-                    suffix="%"
-                  />
-                </div>
-                <div class="col-auto">
-                  <q-btn
-                    flat
-                    dense
-                    round
-                    icon="mdi-delete"
-                    color="negative"
-                    @click="removeDefaultTier(index)"
-                    :disable="defaultConfig.fee_tiers.length <= 1"
-                  >
-                    <q-tooltip>Remove tier</q-tooltip>
-                  </q-btn>
-                </div>
-              </div>
-
-              <q-btn
-                flat
-                dense
-                color="primary"
-                icon="mdi-plus"
-                label="Add Tier"
-                @click="addDefaultTier"
-              />
+            <div class="text-caption text-grey-7 q-mt-sm">
+              Example: a ₱1,000 fare would carry a {{ formatCurrency(exampleFee(defaultConfig)) }} platform fee.
             </div>
 
             <div class="row justify-end q-mt-lg">
-              <q-btn
-                type="submit"
-                label="Save Default Configuration"
-                color="primary"
-                :loading="savingDefault"
-              />
+              <q-btn type="submit" unelevated label="Save Default Configuration" color="primary" :loading="savingDefault" />
             </div>
           </q-form>
         </q-card-section>
@@ -183,16 +88,14 @@
       <q-card>
         <q-card-section>
           <div class="text-h6">Operator Fee Overrides</div>
-          <p class="text-caption text-grey-7">
-            Configure custom fee settings for specific operators
-          </p>
+          <p class="text-caption text-grey-7 q-mb-none">Configure custom fee settings for a specific operator</p>
         </q-card-section>
 
         <q-separator />
 
         <q-card-section>
           <div class="row q-col-gutter-md items-end">
-            <div class="col-12 col-md-4">
+            <div class="col-12 col-md-5">
               <q-select
                 v-model="selectedOperator"
                 :options="operatorOptions"
@@ -200,6 +103,10 @@
                 outlined
                 emit-value
                 map-options
+                use-input
+                input-debounce="0"
+                :loading="loadingOperator"
+                @filter="filterOperators"
                 @update:model-value="loadOperatorConfig"
               />
             </div>
@@ -208,108 +115,60 @@
 
         <!-- Operator Config Form -->
         <q-card-section v-if="selectedOperator && operatorConfig">
-          <q-banner class="bg-blue-1 text-blue q-mb-md" rounded>
+          <q-banner class="bg-blue-1 text-blue-10 q-mb-md" rounded>
             <template #avatar>
-              <q-icon name="mdi-information" />
+              <q-icon name="mdi-information-outline" color="info" />
             </template>
-            Configuring fee settings for <strong>{{ getSelectedOperatorName() }}</strong>
+            <span v-if="operatorConfig.has_custom">
+              <strong>{{ getSelectedOperatorName() }}</strong> has a custom fee configuration
+              <span v-if="operatorConfig.effective_from">(since {{ formatDate(operatorConfig.effective_from) }})</span>.
+            </span>
+            <span v-else>
+              <strong>{{ getSelectedOperatorName() }}</strong> currently uses the platform default fee.
+            </span>
           </q-banner>
 
-          <q-form @submit="saveOperatorConfig" ref="operatorFormRef">
+          <q-form ref="operatorFormRef" @submit="saveOperatorConfig">
             <div class="row q-col-gutter-md">
-              <div class="col-12">
-                <q-toggle
-                  v-model="operatorConfig.use_custom"
-                  label="Use custom fee configuration"
+              <div class="col-12 col-md-4">
+                <q-select v-model="operatorConfig.fee_type" :options="feeTypeOptions" label="Fee Type" outlined emit-value map-options />
+              </div>
+
+              <div v-if="operatorConfig.fee_type !== 'fixed'" class="col-12 col-md-4">
+                <q-input
+                  v-model.number="operatorConfig.percentage_rate"
+                  label="Fee Percentage"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  max="100"
+                  outlined
+                  suffix="%"
+                  :rules="[(val) => val >= 0 || 'Must be 0 or greater', (val) => val <= 100 || 'Cannot exceed 100%']"
                 />
               </div>
 
-              <template v-if="operatorConfig.use_custom">
-                <div class="col-12 col-md-6">
-                  <q-select
-                    v-model="operatorConfig.fee_type"
-                    :options="feeTypeOptions"
-                    label="Fee Type"
-                    outlined
-                    emit-value
-                    map-options
-                  />
-                </div>
-
-                <div class="col-12 col-md-6" v-if="operatorConfig.fee_type === 'percentage'">
-                  <q-input
-                    v-model.number="operatorConfig.fee_percentage"
-                    label="Fee Percentage"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    max="100"
-                    outlined
-                    suffix="%"
-                  />
-                </div>
-
-                <div class="col-12 col-md-6" v-if="operatorConfig.fee_type === 'fixed'">
-                  <q-input
-                    v-model.number="operatorConfig.fee_fixed"
-                    label="Fixed Fee"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    outlined
-                    prefix="PHP"
-                  />
-                </div>
-
-                <div class="col-12 col-md-6">
-                  <q-input
-                    v-model.number="operatorConfig.min_fee"
-                    label="Minimum Fee"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    outlined
-                    prefix="PHP"
-                  />
-                </div>
-
-                <div class="col-12 col-md-6">
-                  <q-input
-                    v-model.number="operatorConfig.max_fee"
-                    label="Maximum Fee"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    outlined
-                    prefix="PHP"
-                    clearable
-                  />
-                </div>
-              </template>
-
-              <div class="col-12" v-if="!operatorConfig.use_custom">
-                <q-banner class="bg-grey-2" rounded>
-                  <template #avatar>
-                    <q-icon name="mdi-cog" />
-                  </template>
-                  Using default platform fee configuration
-                </q-banner>
+              <div v-if="operatorConfig.fee_type !== 'percentage'" class="col-12 col-md-4">
+                <q-input
+                  v-model.number="operatorConfig.fixed_fee"
+                  label="Fixed Fee per Booking"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  outlined
+                  prefix="₱"
+                  :rules="[(val) => val >= 0 || 'Must be 0 or greater']"
+                />
               </div>
             </div>
 
+            <div class="text-caption text-grey-7 q-mt-sm">
+              Example: a ₱1,000 fare would carry a {{ formatCurrency(exampleFee(operatorConfig)) }} platform fee.
+            </div>
+
             <div class="row justify-end q-mt-lg q-gutter-sm">
-              <q-btn
-                flat
-                label="Reset to Default"
-                color="grey-7"
-                @click="resetOperatorConfig"
-              />
-              <q-btn
-                type="submit"
-                label="Save Operator Configuration"
-                color="primary"
-                :loading="savingOperator"
-              />
+              <q-btn flat label="Copy platform default" color="grey-7" @click="resetOperatorConfig" />
+              <q-btn type="submit" unelevated label="Save Operator Configuration" color="primary" :loading="savingOperator" />
             </div>
           </q-form>
         </q-card-section>
@@ -320,16 +179,22 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue';
-import { useQuasar, type QForm } from 'quasar';
+import { useRoute } from 'vue-router';
+import { type QForm } from 'quasar';
 import { adminService } from '@/services/admin.service';
-import type { Operator, OperatorFeeConfig } from '@/types';
+import { useNotificationStore } from '@/stores/notification';
+import { useFormatters, toAmount } from '@/composables/useFormatters';
+import type { Operator, FeeType } from '@/types';
 
-const $q = useQuasar();
+const route = useRoute();
+const notify = useNotificationStore();
+const { formatCurrency, formatDate } = useFormatters();
 
 // Refs
 const defaultFormRef = ref<QForm | null>(null);
 const operatorFormRef = ref<QForm | null>(null);
 const loading = ref(true);
+const loadingOperator = ref(false);
 const savingDefault = ref(false);
 const savingOperator = ref(false);
 
@@ -339,40 +204,46 @@ const selectedOperator = ref<number | null>(null);
 
 // Options
 const feeTypeOptions = [
-  { label: 'Percentage', value: 'percentage' },
-  { label: 'Fixed Amount', value: 'fixed' },
-  { label: 'Tiered', value: 'tiered' },
+  { label: 'Percentage of fare', value: 'percentage' },
+  { label: 'Fixed amount per booking', value: 'fixed' },
+  { label: 'Percentage + fixed amount', value: 'hybrid' },
 ];
 
+const allOperatorOptions = ref<{ label: string; value: number }[]>([]);
 const operatorOptions = ref<{ label: string; value: number }[]>([]);
 
-// Default configuration
-interface FeeTier {
-  min: number;
-  max: number | null;
-  fee: number;
+interface FeeForm {
+  fee_type: FeeType;
+  percentage_rate: number;
+  fixed_fee: number;
 }
 
-const defaultConfig = reactive({
+// Default configuration
+const defaultConfig = reactive<FeeForm>({
   fee_type: 'percentage',
-  fee_percentage: 5,
-  fee_fixed: 50,
-  min_fee: 10,
-  max_fee: null as number | null,
-  fee_tiers: [{ min: 0, max: 10000, fee: 5 }] as FeeTier[],
+  percentage_rate: 2.5,
+  fixed_fee: 0,
 });
 
 // Operator-specific configuration
-const operatorConfig = ref<{
-  use_custom: boolean;
-  fee_type: string;
-  fee_percentage: number;
-  fee_fixed: number;
-  min_fee: number;
-  max_fee: number | null;
-} | null>(null);
+const operatorConfig = ref<(FeeForm & { has_custom: boolean; effective_from: string | null }) | null>(null);
 
 // Methods
+function exampleFee(config: FeeForm): number {
+  const pct = config.fee_type === 'fixed' ? 0 : (1000 * toAmount(config.percentage_rate)) / 100;
+  const fixed = config.fee_type === 'percentage' ? 0 : toAmount(config.fixed_fee);
+  return pct + fixed;
+}
+
+function filterOperators(val: string, update: (fn: () => void) => void) {
+  update(() => {
+    const needle = val.toLowerCase();
+    operatorOptions.value = needle
+      ? allOperatorOptions.value.filter((o) => o.label.toLowerCase().includes(needle))
+      : allOperatorOptions.value;
+  });
+}
+
 async function fetchData() {
   loading.value = true;
   try {
@@ -382,24 +253,23 @@ async function fetchData() {
     ]);
 
     operators.value = operatorsResponse.data;
-    operatorOptions.value = operatorsResponse.data.map(t => ({
-      label: t.name,
-      value: t.id,
-    }));
+    allOperatorOptions.value = operatorsResponse.data.map((t) => ({ label: t.name, value: t.id }));
+    operatorOptions.value = allOperatorOptions.value;
 
     if (defaultFeeConfig) {
       defaultConfig.fee_type = defaultFeeConfig.fee_type || 'percentage';
-      defaultConfig.fee_percentage = defaultFeeConfig.fee_percentage || 5;
-      defaultConfig.fee_fixed = defaultFeeConfig.fee_fixed || 50;
-      defaultConfig.min_fee = defaultFeeConfig.min_fee || 10;
-      defaultConfig.max_fee = defaultFeeConfig.max_fee || null;
+      defaultConfig.percentage_rate = toAmount(defaultFeeConfig.percentage_rate);
+      defaultConfig.fixed_fee = toAmount(defaultFeeConfig.fixed_fee);
+    }
+
+    // Deep link from the operator form: ?operator=ID
+    const preselect = Number(route.query.operator);
+    if (preselect && operators.value.some((o) => o.id === preselect)) {
+      selectedOperator.value = preselect;
+      await loadOperatorConfig(preselect);
     }
   } catch (error) {
-    console.error('Failed to fetch data:', error);
-    $q.notify({
-      type: 'negative',
-      message: 'Failed to load fee configuration',
-    });
+    notify.apiError(error, 'Failed to load fee configuration');
   } finally {
     loading.value = false;
   }
@@ -411,37 +281,31 @@ async function loadOperatorConfig(operatorId: number | null) {
     return;
   }
 
+  loadingOperator.value = true;
   try {
-    const operator = operators.value.find(t => t.id === operatorId);
-    // For now, set defaults - in a real app, you'd fetch operator-specific config
-    operatorConfig.value = {
-      use_custom: false,
-      fee_type: defaultConfig.fee_type,
-      fee_percentage: defaultConfig.fee_percentage,
-      fee_fixed: defaultConfig.fee_fixed,
-      min_fee: defaultConfig.min_fee,
-      max_fee: defaultConfig.max_fee,
-    };
-
-    // Try to get operator-specific config
-    try {
-      const stats = await adminService.getOperatorStats(operatorId);
-      const feeConfig = (stats as Record<string, unknown>).fee_config as OperatorFeeConfig | undefined;
-      if (feeConfig) {
-        operatorConfig.value = {
-          use_custom: true,
-          fee_type: feeConfig.fee_type || 'percentage',
-          fee_percentage: feeConfig.fee_percentage || 5,
-          fee_fixed: feeConfig.fee_fixed || 50,
-          min_fee: feeConfig.min_fee || 10,
-          max_fee: feeConfig.max_fee || null,
+    // The operator detail payload carries its fee config, if one exists
+    const operator = await adminService.getOperator(operatorId);
+    const config = operator.fee_config;
+    operatorConfig.value = config
+      ? {
+          has_custom: true,
+          fee_type: config.fee_type,
+          percentage_rate: toAmount(config.percentage_rate),
+          fixed_fee: toAmount(config.fixed_fee),
+          effective_from: config.effective_from,
+        }
+      : {
+          has_custom: false,
+          fee_type: defaultConfig.fee_type,
+          percentage_rate: defaultConfig.percentage_rate,
+          fixed_fee: defaultConfig.fixed_fee,
+          effective_from: null,
         };
-      }
-    } catch {
-      // Use defaults if no operator config found
-    }
   } catch (error) {
-    console.error('Failed to load operator config:', error);
+    notify.apiError(error, 'Failed to load the operator fee configuration');
+    operatorConfig.value = null;
+  } finally {
+    loadingOperator.value = false;
   }
 }
 
@@ -453,22 +317,12 @@ async function saveDefaultConfig() {
   try {
     await adminService.updateDefaultFeeConfig({
       fee_type: defaultConfig.fee_type,
-      fee_percentage: defaultConfig.fee_percentage,
-      fee_fixed: defaultConfig.fee_fixed,
-      min_fee: defaultConfig.min_fee,
-      max_fee: defaultConfig.max_fee || undefined,
+      percentage_rate: defaultConfig.fee_type === 'fixed' ? 0 : defaultConfig.percentage_rate,
+      fixed_fee: defaultConfig.fee_type === 'percentage' ? 0 : defaultConfig.fixed_fee,
     });
-
-    $q.notify({
-      type: 'positive',
-      message: 'Default fee configuration saved successfully',
-    });
+    notify.success('Default fee configuration saved');
   } catch (error) {
-    console.error('Failed to save default config:', error);
-    $q.notify({
-      type: 'negative',
-      message: 'Failed to save default configuration',
-    });
+    notify.apiError(error, 'Failed to save default configuration');
   } finally {
     savingDefault.value = false;
   }
@@ -483,23 +337,14 @@ async function saveOperatorConfig() {
   savingOperator.value = true;
   try {
     await adminService.updateOperatorFeeConfig(selectedOperator.value, {
-      fee_type: operatorConfig.value.use_custom ? operatorConfig.value.fee_type : undefined,
-      fee_percentage: operatorConfig.value.use_custom ? operatorConfig.value.fee_percentage : undefined,
-      fee_fixed: operatorConfig.value.use_custom ? operatorConfig.value.fee_fixed : undefined,
-      min_fee: operatorConfig.value.use_custom ? operatorConfig.value.min_fee : undefined,
-      max_fee: operatorConfig.value.use_custom ? operatorConfig.value.max_fee || undefined : undefined,
+      fee_type: operatorConfig.value.fee_type,
+      percentage_rate: operatorConfig.value.fee_type === 'fixed' ? 0 : operatorConfig.value.percentage_rate,
+      fixed_fee: operatorConfig.value.fee_type === 'percentage' ? 0 : operatorConfig.value.fixed_fee,
     });
-
-    $q.notify({
-      type: 'positive',
-      message: 'Operator fee configuration saved successfully',
-    });
+    operatorConfig.value.has_custom = true;
+    notify.success('Operator fee configuration saved');
   } catch (error) {
-    console.error('Failed to save operator config:', error);
-    $q.notify({
-      type: 'negative',
-      message: 'Failed to save operator configuration',
-    });
+    notify.apiError(error, 'Failed to save operator configuration');
   } finally {
     savingOperator.value = false;
   }
@@ -507,32 +352,14 @@ async function saveOperatorConfig() {
 
 function resetOperatorConfig() {
   if (operatorConfig.value) {
-    operatorConfig.value.use_custom = false;
     operatorConfig.value.fee_type = defaultConfig.fee_type;
-    operatorConfig.value.fee_percentage = defaultConfig.fee_percentage;
-    operatorConfig.value.fee_fixed = defaultConfig.fee_fixed;
-    operatorConfig.value.min_fee = defaultConfig.min_fee;
-    operatorConfig.value.max_fee = defaultConfig.max_fee;
-  }
-}
-
-function addDefaultTier() {
-  const lastTier = defaultConfig.fee_tiers[defaultConfig.fee_tiers.length - 1];
-  defaultConfig.fee_tiers.push({
-    min: (lastTier.max || 0) + 1,
-    max: null,
-    fee: lastTier.fee,
-  });
-}
-
-function removeDefaultTier(index: number) {
-  if (defaultConfig.fee_tiers.length > 1) {
-    defaultConfig.fee_tiers.splice(index, 1);
+    operatorConfig.value.percentage_rate = defaultConfig.percentage_rate;
+    operatorConfig.value.fixed_fee = defaultConfig.fixed_fee;
   }
 }
 
 function getSelectedOperatorName(): string {
-  const operator = operators.value.find(t => t.id === selectedOperator.value);
+  const operator = operators.value.find((t) => t.id === selectedOperator.value);
   return operator?.name || '';
 }
 

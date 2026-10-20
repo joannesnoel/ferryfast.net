@@ -2,12 +2,19 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { SessionStorage } from 'quasar';
 import type { Schedule, ScheduleAccommodation, PassengerForm, Booking } from '@/types';
+import { calculatePlatformFee, getAccommodationClassId, getFareForType } from '@/utils/pricing';
 
 const BOOKING_STATE_KEY = 'ferry_booking_state';
 
-interface BookingState {
+export interface AccommodationSelection {
+  accommodation: ScheduleAccommodation;
+  quantity: number;
+}
+
+interface StoredBookingState {
   schedule: Schedule | null;
-  selectedAccommodations: Map<number, { accommodation: ScheduleAccommodation; quantity: number }>;
+  // Serialised as an object because Maps do not survive JSON
+  selectedAccommodations: Record<string, AccommodationSelection>;
   passengers: PassengerForm[];
   contactInfo: {
     name: string;
@@ -15,14 +22,13 @@ interface BookingState {
     phone: string;
   };
   currentStep: number;
+  pendingBooking: { reference: string; scheduleId: number; expiresAt: string } | null;
 }
 
 export const useBookingStore = defineStore('booking', () => {
   // State
   const schedule = ref<Schedule | null>(null);
-  const selectedAccommodations = ref<
-    Map<number, { accommodation: ScheduleAccommodation; quantity: number }>
-  >(new Map());
+  const selectedAccommodations = ref<Map<number, AccommodationSelection>>(new Map());
   const passengers = ref<PassengerForm[]>([]);
   const contactInfo = ref({
     name: '',
@@ -31,7 +37,11 @@ export const useBookingStore = defineStore('booking', () => {
   });
   const currentStep = ref(1);
   const currentBooking = ref<Booking | null>(null);
+  // A booking already created on the API for this exact selection, so a retry
+  // of the payment step reuses it instead of reserving seats twice.
+  const pendingBooking = ref<StoredBookingState['pendingBooking']>(null);
   const loading = ref(false);
+  const initialized = ref(false);
 
   // Getters
   const totalPassengers = computed(() => passengers.value.length);
@@ -42,78 +52,81 @@ export const useBookingStore = defineStore('booking', () => {
 
   const infantCount = computed(() => passengers.value.filter((p) => p.type === 'infant').length);
 
-  const subtotal = computed(() => {
-    // Calculate total based on passenger types and their accommodation assignments
-    let total = 0;
-    
-    passengers.value.forEach((passenger) => {
-      // Find the accommodation for this passenger
-      for (const [, selection] of selectedAccommodations.value) {
-        const acc = selection.accommodation;
-        const accClassId = acc.vessel_accommodation?.accommodation_class_id || acc.accommodation_class?.id;
-        
-        if (accClassId === passenger.accommodation_class_id) {
-          // Get price based on passenger type
-          let price = 0;
-          if (passenger.type === 'adult') {
-            price = parseFloat(String(acc.adult_price || acc.price)) || 0;
-          } else if (passenger.type === 'child') {
-            price = parseFloat(String(acc.child_price)) || (parseFloat(String(acc.adult_price || acc.price)) * 0.5) || 0;
-          } else if (passenger.type === 'infant') {
-            price = parseFloat(String(acc.infant_price)) || 0;
-          }
-          total += price;
-          break;
-        }
-      }
+  /** Seats selected so far (infants travel on a lap and do not take a seat). */
+  const selectedSeatCount = computed(() => {
+    let count = 0;
+    selectedAccommodations.value.forEach((selection) => {
+      count += selection.quantity;
     });
-    
-    return total;
+    return count;
   });
 
+  /** Fare for one passenger, based on their accommodation class and type. */
+  function getPassengerFare(passenger: PassengerForm): number {
+    const acc = findAccommodationForClass(passenger.accommodation_class_id);
+    return acc ? getFareForType(acc, passenger.type) : 0;
+  }
+
+  const subtotal = computed(() => passengers.value.reduce((total, p) => total + getPassengerFare(p), 0));
+
+  const platformFee = computed(() => calculatePlatformFee(subtotal.value));
+
+  const totalAmount = computed(() => Math.round((subtotal.value + platformFee.value) * 100) / 100);
+
   const isValidForPayment = computed(() => {
-    // Check all required fields
     if (!schedule.value) return false;
     if (passengers.value.length === 0) return false;
-    if (!contactInfo.value.name || !contactInfo.value.email || !contactInfo.value.phone)
-      return false;
-
-    // Check all adult passengers have ID
-    const adultsWithoutId = passengers.value.filter(
-      (p) => p.type === 'adult' && (!p.id_type || !p.id_number)
-    );
-    if (adultsWithoutId.length > 0) return false;
-
-    return true;
+    if (!contactInfo.value.name || !contactInfo.value.email || !contactInfo.value.phone) return false;
+    return passengers.value.every((p) => p.first_name && p.last_name);
   });
 
   // Actions
   function initialize() {
-    const stored = SessionStorage.getItem<BookingState>(BOOKING_STATE_KEY);
+    if (initialized.value) return;
+    initialized.value = true;
+
+    const stored = SessionStorage.getItem<StoredBookingState>(BOOKING_STATE_KEY);
     if (stored) {
       schedule.value = stored.schedule;
-      selectedAccommodations.value = new Map(Object.entries(stored.selectedAccommodations || {}));
+      // Map keys are numbers; JSON turned them into strings
+      selectedAccommodations.value = new Map(
+        Object.entries(stored.selectedAccommodations || {}).map(([id, selection]) => [Number(id), selection])
+      );
       passengers.value = stored.passengers || [];
       contactInfo.value = stored.contactInfo || { name: '', email: '', phone: '' };
       currentStep.value = stored.currentStep || 1;
+      pendingBooking.value = stored.pendingBooking || null;
     }
   }
 
+  function findAccommodationForClass(accommodationClassId: number): ScheduleAccommodation | null {
+    for (const selection of selectedAccommodations.value.values()) {
+      if (getAccommodationClassId(selection.accommodation) === accommodationClassId) {
+        return selection.accommodation;
+      }
+    }
+    return null;
+  }
+
   function setSchedule(newSchedule: Schedule) {
+    // A different sailing invalidates everything chosen for the previous one
+    if (schedule.value && schedule.value.id !== newSchedule.id) {
+      selectedAccommodations.value = new Map();
+      passengers.value = [];
+      pendingBooking.value = null;
+    }
     schedule.value = newSchedule;
     saveState();
   }
 
-  function selectAccommodation(
-    accommodationId: number,
-    accommodation: ScheduleAccommodation,
-    quantity: number
-  ) {
+  function selectAccommodation(accommodationId: number, accommodation: ScheduleAccommodation, quantity: number) {
     if (quantity <= 0) {
       selectedAccommodations.value.delete(accommodationId);
     } else {
       selectedAccommodations.value.set(accommodationId, { accommodation, quantity });
     }
+    // Seat choices changed, so any booking already created no longer matches
+    pendingBooking.value = null;
     saveState();
   }
 
@@ -139,32 +152,28 @@ export const useBookingStore = defineStore('booking', () => {
     saveState();
   }
 
-  function nextStep() {
-    currentStep.value++;
-    saveState();
-  }
-
-  function prevStep() {
-    if (currentStep.value > 1) {
-      currentStep.value--;
-      saveState();
-    }
-  }
-
   function setCurrentBooking(booking: Booking) {
     currentBooking.value = booking;
   }
 
+  function setPendingBooking(reference: string, expiresAt: string) {
+    pendingBooking.value = schedule.value ? { reference, scheduleId: schedule.value.id, expiresAt } : null;
+    saveState();
+  }
+
+  function clearPendingBooking() {
+    pendingBooking.value = null;
+    saveState();
+  }
+
   function saveState() {
-    const state: BookingState = {
+    const state: StoredBookingState = {
       schedule: schedule.value,
-      selectedAccommodations: Object.fromEntries(selectedAccommodations.value) as unknown as Map<
-        number,
-        { accommodation: ScheduleAccommodation; quantity: number }
-      >,
+      selectedAccommodations: Object.fromEntries(selectedAccommodations.value),
       passengers: passengers.value,
       contactInfo: contactInfo.value,
       currentStep: currentStep.value,
+      pendingBooking: pendingBooking.value,
     };
     SessionStorage.set(BOOKING_STATE_KEY, state);
   }
@@ -176,6 +185,7 @@ export const useBookingStore = defineStore('booking', () => {
     contactInfo.value = { name: '', email: '', phone: '' };
     currentStep.value = 1;
     currentBooking.value = null;
+    pendingBooking.value = null;
     SessionStorage.remove(BOOKING_STATE_KEY);
   }
 
@@ -187,25 +197,31 @@ export const useBookingStore = defineStore('booking', () => {
     contactInfo,
     currentStep,
     currentBooking,
+    pendingBooking,
     loading,
     // Getters
     totalPassengers,
     adultCount,
     childCount,
     infantCount,
+    selectedSeatCount,
     subtotal,
+    platformFee,
+    totalAmount,
     isValidForPayment,
     // Actions
     initialize,
+    findAccommodationForClass,
+    getPassengerFare,
     setSchedule,
     selectAccommodation,
     setPassengers,
     updatePassenger,
     setContactInfo,
     setCurrentStep,
-    nextStep,
-    prevStep,
     setCurrentBooking,
+    setPendingBooking,
+    clearPendingBooking,
     reset,
   };
 });

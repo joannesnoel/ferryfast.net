@@ -1,7 +1,7 @@
 <template>
   <q-page class="q-pa-md">
     <!-- Header -->
-    <div class="row items-center q-mb-lg">
+    <div class="page-header">
       <div class="col">
         <h1 class="text-h4 q-my-none">Platform Dashboard</h1>
         <p class="text-grey-7 q-mb-none">Overview of platform performance and statistics</p>

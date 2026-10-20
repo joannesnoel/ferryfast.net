@@ -51,15 +51,12 @@ class CleanupExpiredBookings extends Command
                         'payment_status' => PaymentStatus::FAILED,
                     ]);
 
-                    // Release reserved slots
+                    // Release reserved slots back to the schedule
+                    $booking->releaseSlots();
+
                     foreach ($booking->passengers as $passenger) {
-                        if ($passenger->slot) {
-                            // Increment available slots in schedule accommodation
-                            $passenger->slot->scheduleAccommodation?->incrementSlots();
-                            
-                            // Delete the slot reservation
-                            $passenger->slot->delete();
-                        }
+                        // Delete any legacy slot reservation rows
+                        $passenger->slot?->delete();
                     }
 
                     // Try to expire the PayMongo checkout session if exists

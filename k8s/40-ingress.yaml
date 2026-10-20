@@ -1,0 +1,46 @@
+# Cloudflare fronts ferryfast.net (TLS terminates at the edge) and reaches the
+# cluster over plain HTTP, so there is no origin TLS and no ssl-redirect here.
+# Hosts: apex, www and operator subdomains (*.ferryfast.net) all hit the same
+# frontend; the backend resolves the operator from the Host header.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ferryfast
+  namespace: ferryfast
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "20m"
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "false"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: ferryfast.net
+      http: &paths
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend: &web
+              service:
+                name: web
+                port:
+                  number: 80
+          - path: /sanctum
+            pathType: Prefix
+            backend: *web
+          - path: /storage
+            pathType: Prefix
+            backend: *web
+          - path: /up
+            pathType: Exact
+            backend: *web
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80
+    - host: www.ferryfast.net
+      http: *paths
+    - host: "*.ferryfast.net"
+      http: *paths

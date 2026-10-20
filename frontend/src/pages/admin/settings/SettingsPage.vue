@@ -16,7 +16,7 @@
           <q-card-section>
             <div class="row items-center no-wrap">
               <q-avatar color="primary" text-color="white" size="48px">
-                <q-icon name="mdi-percent" />
+                <q-icon name="mdi-percent-outline" />
               </q-avatar>
               <div class="col q-ml-md">
                 <div class="text-h6">Fee Configuration</div>
@@ -52,14 +52,14 @@
 
       <!-- Tenant Management Link -->
       <div class="col-12 col-md-6 col-lg-4">
-        <q-card class="cursor-pointer hover-card" @click="navigateTo('admin-tenants')">
+        <q-card class="cursor-pointer hover-card" @click="navigateTo('admin-operators')">
           <q-card-section>
             <div class="row items-center no-wrap">
               <q-avatar color="deep-purple" text-color="white" size="48px">
                 <q-icon name="mdi-domain" />
               </q-avatar>
               <div class="col q-ml-md">
-                <div class="text-h6">Tenants</div>
+                <div class="text-h6">Operators</div>
                 <div class="text-caption text-grey-7">
                   Manage ferry operators on the platform
                 </div>
@@ -80,7 +80,7 @@
           <q-item>
             <q-item-section>
               <q-item-label caption>Platform Name</q-item-label>
-              <q-item-label>Ferry Ticketing Platform</q-item-label>
+              <q-item-label>FerryFast</q-item-label>
             </q-item-section>
           </q-item>
           <q-item>

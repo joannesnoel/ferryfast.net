@@ -43,7 +43,7 @@
     </div>
 
     <!-- By Operator Summary -->
-    <q-card class="q-mb-lg" v-if="summary.by_operator.length > 0">
+    <q-card class="q-mb-lg" v-if="summary.by_operator?.length">
       <q-card-section>
         <div class="text-h6 q-mb-md">Pending by Operator</div>
         <div class="row q-col-gutter-md">
@@ -107,6 +107,7 @@
               outlined
               dense
               type="date"
+              clearable
               @update:model-value="fetchCommissions"
             />
           </div>
@@ -117,6 +118,7 @@
               outlined
               dense
               type="date"
+              clearable
               @update:model-value="fetchCommissions"
             />
           </div>
@@ -155,9 +157,9 @@
         <!-- Booking Column -->
         <template #body-cell-booking="props">
           <q-td :props="props">
-            <div class="text-weight-medium">{{ props.row.booking?.booking_reference || 'N/A' }}</div>
+            <div class="text-weight-medium">{{ props.row.booking_reference || props.row.booking?.booking_reference || 'N/A' }}</div>
             <div class="text-caption text-grey-7">
-              {{ formatDate(props.row.booking?.created_at) }}
+              {{ formatDate(props.row.created_at) }} · {{ props.row.passenger_count }} pax
             </div>
           </q-td>
         </template>
@@ -165,7 +167,7 @@
         <!-- Booking Amount Column -->
         <template #body-cell-booking_amount="props">
           <q-td :props="props">
-            {{ formatCurrency(props.row.booking_amount) }}
+            {{ formatCurrency(props.row.gross_amount) }}
           </q-td>
         </template>
 
@@ -181,18 +183,14 @@
         <!-- Rate Column -->
         <template #body-cell-rate="props">
           <q-td :props="props">
-            {{ props.row.rate_percentage }}%
+            {{ rateLabel(props.row) }}
           </q-td>
         </template>
 
         <!-- Status Column -->
         <template #body-cell-status="props">
           <q-td :props="props">
-            <q-badge
-              :color="getStatusColor(props.row.status)"
-              :label="props.row.status"
-              class="text-capitalize"
-            />
+            <q-badge :color="getStatusColor(props.row.status)" :label="formatStatus(props.row.status)" />
           </q-td>
         </template>
 
@@ -229,7 +227,7 @@
             <q-icon name="mdi-cash-clock" size="64px" color="grey-4" />
             <div class="text-h6 text-grey-6 q-mt-md">No commissions found</div>
             <div class="text-caption text-grey-5">
-              Commissions will appear here when bookings are made
+              A commission is recorded each time a booking is paid
             </div>
           </div>
         </template>
@@ -240,8 +238,11 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue';
-import { useQuasar, type QTableColumn, type QTableRequestProps } from 'quasar';
+import { useQuasar, type QTableColumn, type QTableProps } from 'quasar';
+
+type QTableRequestProps = Parameters<NonNullable<QTableProps['onRequest']>>[0];
 import { adminService } from '@/services/admin.service';
+import { useFormatters } from '@/composables/useFormatters';
 import type { PlatformCommission, Operator } from '@/types';
 
 const $q = useQuasar();
@@ -306,15 +307,14 @@ const columns: QTableColumn[] = [
   },
   {
     name: 'booking_amount',
-    label: 'Booking Amount',
-    field: 'booking_amount',
+    label: 'Fare Amount',
+    field: 'gross_amount',
     align: 'right',
-    sortable: true,
   },
   {
     name: 'rate',
     label: 'Rate',
-    field: 'rate_percentage',
+    field: 'fee_calculation',
     align: 'center',
   },
   {
@@ -322,7 +322,6 @@ const columns: QTableColumn[] = [
     label: 'Commission',
     field: 'commission_amount',
     align: 'right',
-    sortable: true,
   },
   {
     name: 'status',
@@ -335,7 +334,6 @@ const columns: QTableColumn[] = [
     label: 'Collected At',
     field: 'collected_at',
     align: 'left',
-    sortable: true,
   },
   {
     name: 'actions',
@@ -375,9 +373,11 @@ async function fetchCommissions() {
       status: filters.status || undefined,
       from_date: filters.from_date || undefined,
       to_date: filters.to_date || undefined,
+      page: pagination.value.page,
+      per_page: pagination.value.rowsPerPage,
     });
     commissions.value = response.data;
-    pagination.value.rowsNumber = response.data.length;
+    pagination.value.rowsNumber = response.meta?.total ?? response.data.length;
   } catch (error) {
     console.error('Failed to fetch commissions:', error);
     $q.notify({
@@ -392,7 +392,11 @@ async function fetchCommissions() {
 async function fetchSummary() {
   try {
     const data = await adminService.getCommissionsSummary();
-    summary.value = data;
+    summary.value = {
+      total_pending: data.total_pending ?? 0,
+      total_collected: data.total_collected ?? 0,
+      by_operator: data.by_operator ?? [],
+    };
   } catch (error) {
     console.error('Failed to fetch summary:', error);
   }
@@ -430,30 +434,13 @@ async function collectCommission(commission: PlatformCommission) {
 }
 
 // Helpers
-function getStatusColor(status: string): string {
-  const colors: Record<string, string> = {
-    pending: 'warning',
-    collected: 'positive',
-  };
-  return colors[status] || 'grey';
-}
+const { formatCurrency, formatDate, formatStatus, getStatusColor, toAmount } = useFormatters();
 
-function formatCurrency(value?: number): string {
-  if (value === undefined || value === null) return 'PHP 0.00';
-  return new Intl.NumberFormat('en-PH', {
-    style: 'currency',
-    currency: 'PHP',
-    minimumFractionDigits: 2,
-  }).format(value);
-}
-
-function formatDate(dateString?: string): string {
-  if (!dateString) return '-';
-  return new Date(dateString).toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
+function rateLabel(row: PlatformCommission): string {
+  const rate = row.fee_calculation?.rate;
+  if (typeof rate === 'number') return `${rate}%`;
+  const gross = toAmount(row.gross_amount);
+  return gross > 0 ? `${((toAmount(row.commission_amount) / gross) * 100).toFixed(1)}%` : '—';
 }
 
 onMounted(() => {

@@ -1,7 +1,6 @@
 <template>
   <q-page class="q-pa-md">
-    <div class="row justify-center">
-      <div class="col-12 col-md-10 col-lg-8">
+    <div class="page-narrow">
         <!-- Header -->
         <div class="q-mb-lg">
           <h1 class="text-h4 text-weight-bold q-mb-sm">My Bookings</h1>
@@ -147,26 +146,23 @@
                 </div>
 
                 <!-- Reference & Status -->
-                <div class="col-12 col-sm-auto text-right">
+                <div class="col-12 col-sm-auto text-left text-sm-right">
                   <div class="text-caption text-grey q-mb-xs">Booking Reference</div>
                   <div class="text-body1 text-weight-bold text-primary q-mb-sm">
                     {{ booking.booking_reference }}
                   </div>
                   <div>
-                    <q-badge :color="getStatusColor(booking.status)" class="text-capitalize">
-                      {{ formatStatus(booking.status) }}
-                    </q-badge>
+                    <q-badge :color="getStatusColor(booking.status)" :label="formatStatus(booking.status)" />
                     <q-badge
-                      :color="getPaymentStatusColor(booking.payment_status)"
-                      class="text-capitalize q-ml-xs"
-                    >
-                      {{ formatPaymentStatus(booking.payment_status) }}
-                    </q-badge>
+                      :color="getStatusColor(booking.payment_status)"
+                      :label="formatPaymentStatus(booking.payment_status)"
+                      class="q-ml-xs"
+                    />
                   </div>
                 </div>
 
                 <!-- Amount -->
-                <div class="col-12 col-sm-auto text-right">
+                <div class="col-12 col-sm-auto text-left text-sm-right">
                   <div class="text-caption text-grey">Total</div>
                   <div class="text-h6 text-weight-bold">
                     {{ formatCurrency(booking.total_amount) }}
@@ -192,13 +188,13 @@
                 @click.stop="viewBooking(booking)"
               />
               <q-btn
-                v-if="booking.status === 'confirmed' && canDownloadTickets(booking)"
+                v-if="booking.status === 'confirmed' && booking.payment_status === 'paid'"
                 flat
                 size="sm"
                 color="primary"
-                icon="mdi-download"
-                label="Download Tickets"
-                @click.stop="downloadTickets(booking)"
+                icon="mdi-ticket-outline"
+                label="View Tickets"
+                @click.stop="viewBooking(booking)"
               />
               <q-btn
                 v-if="canCancel(booking)"
@@ -223,12 +219,11 @@
             :to="{ name: 'search' }"
           />
         </div>
-      </div>
     </div>
 
     <!-- Cancel Confirmation Dialog -->
     <q-dialog v-model="cancelDialog.show" persistent>
-      <q-card style="min-width: 400px">
+      <q-card style="width: 420px; max-width: 100%">
         <q-card-section class="row items-center">
           <q-avatar icon="mdi-alert" color="warning" text-color="white" />
           <span class="q-ml-sm text-h6">Cancel Booking</span>
@@ -277,7 +272,7 @@ import type { Booking } from '@/types';
 
 const router = useRouter();
 const notify = useNotificationStore();
-const { formatCurrency, formatDate, formatTime, getStatusColor } = useFormatters();
+const { formatCurrency, formatDate, formatTime, formatStatus, getStatusColor, toDate } = useFormatters();
 
 // State
 const loading = ref(false);
@@ -339,7 +334,7 @@ const filteredBookings = computed(() => {
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
     result = result.filter(b => {
-      const departureDate = new Date(b.schedule?.departure_date || '');
+      const departureDate = toDate(b.schedule?.departure_date) || new Date(0);
 
       switch (filters.timeframe) {
         case 'upcoming':
@@ -364,9 +359,9 @@ const filteredBookings = computed(() => {
 
   // Sort by departure date (upcoming first, then by most recent)
   result.sort((a, b) => {
-    const dateA = new Date(a.schedule?.departure_date || '');
-    const dateB = new Date(b.schedule?.departure_date || '');
-    return dateB.getTime() - dateA.getTime();
+    const dateA = toDate(a.schedule?.departure_date)?.getTime() || 0;
+    const dateB = toDate(b.schedule?.departure_date)?.getTime() || 0;
+    return dateB - dateA;
   });
 
   return result;
@@ -384,37 +379,8 @@ function getStatusIcon(status: string): string {
   return icons[status] || 'mdi-help-circle';
 }
 
-function getPaymentStatusColor(status: string): string {
-  const colors: Record<string, string> = {
-    pending: 'warning',
-    paid: 'positive',
-    refunded: 'info',
-    partial_refund: 'info',
-    failed: 'negative',
-  };
-  return colors[status] || 'grey';
-}
-
-function formatStatus(status: string): string {
-  const labels: Record<string, string> = {
-    pending: 'Pending',
-    confirmed: 'Confirmed',
-    completed: 'Completed',
-    cancelled: 'Cancelled',
-    expired: 'Expired',
-  };
-  return labels[status] || status;
-}
-
 function formatPaymentStatus(status: string): string {
-  const labels: Record<string, string> = {
-    pending: 'Unpaid',
-    paid: 'Paid',
-    refunded: 'Refunded',
-    partial_refund: 'Partial Refund',
-    failed: 'Failed',
-  };
-  return labels[status] || status;
+  return status === 'pending' ? 'Unpaid' : formatStatus(status);
 }
 
 function canCancel(booking: Booking): boolean {
@@ -423,39 +389,15 @@ function canCancel(booking: Booking): boolean {
   // Check if departure is in the future
   const now = new Date();
   const departure = new Date(`${booking.schedule?.departure_date}T${booking.schedule?.departure_time}`);
+  if (Number.isNaN(departure.getTime())) return false;
 
   // Allow cancellation up to 4 hours before departure
   const fourHoursMs = 4 * 60 * 60 * 1000;
   return departure.getTime() - now.getTime() > fourHoursMs;
 }
 
-function canDownloadTickets(booking: Booking): boolean {
-  return booking.payment_status === 'paid' &&
-    booking.passengers?.some(p => p.ticket?.ticket_number);
-}
-
 function viewBooking(booking: Booking) {
   router.push({ name: 'booking-details', params: { reference: booking.booking_reference } });
-}
-
-async function downloadTickets(booking: Booking) {
-  try {
-    // Download first ticket as example
-    const ticket = booking.passengers?.find(p => p.ticket)?.ticket;
-    if (ticket) {
-      const blob = await passengerService.downloadTicket(ticket.id);
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `tickets-${booking.booking_reference}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
-    }
-  } catch (error) {
-    notify.apiError(error);
-  }
 }
 
 function confirmCancel(booking: Booking) {
@@ -473,7 +415,7 @@ async function cancelBooking() {
       cancelDialog.booking.booking_reference,
       cancelDialog.reason || undefined
     );
-    notify.success('Booking cancelled successfully');
+    notify.success('Booking cancelled');
     cancelDialog.show = false;
     await loadBookings();
   } catch (error) {
@@ -507,11 +449,18 @@ onMounted(() => {
 
 <style lang="scss" scoped>
 .booking-card {
-  transition: all 0.2s ease;
+  transition: box-shadow 0.2s ease;
 
-  &:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  @media (hover: hover) {
+    &:hover {
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+  }
+}
+
+@media (min-width: 600px) {
+  .text-sm-right {
+    text-align: right;
   }
 }
 </style>

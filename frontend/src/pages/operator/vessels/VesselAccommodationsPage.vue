@@ -1,13 +1,13 @@
 <template>
   <q-page class="q-pa-md">
-    <div class="row items-center q-mb-lg">
+    <div class="page-header">
       <div class="col">
         <q-btn flat icon="mdi-arrow-left" label="Back" :to="{ name: 'operator-vessels' }" class="q-mb-sm" />
         <h1 class="text-h4 q-mb-none">{{ vessel?.name }} - Accommodations</h1>
         <p class="text-grey-7 q-mb-none">Manage accommodation classes and capacities for this vessel</p>
       </div>
-      <div class="col-auto">
-        <q-btn color="primary" icon="mdi-plus" label="Add Accommodation" @click="openAddDialog" />
+      <div class="col-12 col-sm-auto">
+        <q-btn color="primary" unelevated class="full-width" icon="mdi-plus" label="Add Accommodation" @click="openAddDialog" />
       </div>
     </div>
 
@@ -69,7 +69,7 @@
         </template>
         <template #no-data>
           <div class="full-width row flex-center text-grey-6 q-pa-lg">
-            <q-icon name="mdi-sofa" size="2em" class="q-mr-sm" />
+            <q-icon name="mdi-seat-outline" size="2em" class="q-mr-sm" />
             <span>No accommodations configured. Add one to get started.</span>
           </div>
         </template>
@@ -78,7 +78,7 @@
 
     <!-- Add/Edit Dialog -->
     <q-dialog v-model="dialog" persistent>
-      <q-card style="min-width: 400px">
+      <q-card style="width: 400px; max-width: 100%">
         <q-card-section>
           <div class="text-h6">{{ editingAccommodation ? 'Edit Accommodation' : 'Add Accommodation' }}</div>
         </q-card-section>
@@ -134,7 +134,7 @@
 
     <!-- Delete Confirmation Dialog -->
     <q-dialog v-model="deleteDialog">
-      <q-card style="min-width: 350px">
+      <q-card style="width: 350px; max-width: 100%">
         <q-card-section>
           <div class="text-h6">Confirm Delete</div>
         </q-card-section>

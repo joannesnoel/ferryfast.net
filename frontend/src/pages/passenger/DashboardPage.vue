@@ -1,12 +1,11 @@
 <template>
   <q-page class="q-pa-md">
-    <div class="row justify-center">
-      <div class="col-12 col-lg-10">
+    <div class="page-wide">
         <!-- Welcome Header -->
         <div class="q-mb-lg">
-          <h1 class="text-h4 q-mb-xs">Welcome back, {{ dashboard?.user?.name?.split(' ')[0] || 'Traveler' }}!</h1>
-          <p class="text-grey-7">
-            Member since {{ dashboard?.user?.member_since || 'N/A' }}
+          <h1 class="text-h4 q-mb-xs">Welcome back, {{ firstName }}!</h1>
+          <p v-if="dashboard?.user?.member_since" class="text-grey-7 q-mb-none">
+            Member since {{ dashboard.user.member_since }}
           </p>
         </div>
 
@@ -65,10 +64,16 @@
           <q-card class="q-mb-lg">
             <q-card-section>
               <div class="text-subtitle1 text-weight-medium q-mb-md">Quick Actions</div>
-              <div class="row q-gutter-md">
-                <q-btn color="primary" icon="mdi-ferry" label="Book a Trip" :to="{ name: 'search' }" />
-                <q-btn outline color="primary" icon="mdi-ticket" label="View All Bookings" :to="{ name: 'my-bookings' }" />
-                <q-btn outline color="primary" icon="mdi-account" label="Edit Profile" :to="{ name: 'profile' }" />
+              <div class="row q-col-gutter-sm">
+                <div class="col-12 col-sm-auto">
+                  <q-btn color="primary" unelevated icon="mdi-ferry" label="Book a Trip" :to="{ name: 'search' }" class="full-width" />
+                </div>
+                <div class="col-12 col-sm-auto">
+                  <q-btn outline color="primary" icon="mdi-ticket-outline" label="View All Bookings" :to="{ name: 'my-bookings' }" class="full-width" />
+                </div>
+                <div class="col-12 col-sm-auto">
+                  <q-btn outline color="primary" icon="mdi-account-outline" label="Edit Profile" :to="{ name: 'profile' }" class="full-width" />
+                </div>
               </div>
             </q-card-section>
           </q-card>
@@ -102,13 +107,11 @@
                           {{ booking.schedule?.route?.origin_port?.name }} → {{ booking.schedule?.route?.destination_port?.name }}
                         </q-item-label>
                         <q-item-label caption>
-                          {{ formatDate(booking.schedule?.departure_date) }} at {{ booking.schedule?.departure_time }}
+                          {{ formatDate(booking.schedule?.departure_date, 'EEE, MMM d') }} at {{ formatTime(booking.schedule?.departure_time) }}
                         </q-item-label>
                       </q-item-section>
                       <q-item-section side>
-                        <q-badge :color="getStatusColor(booking.status)">
-                          {{ booking.status }}
-                        </q-badge>
+                        <q-badge :color="getStatusColor(booking.status)" :label="formatStatus(booking.status)" />
                       </q-item-section>
                     </q-item>
                   </q-list>
@@ -150,7 +153,7 @@
                         </q-item-label>
                       </q-item-section>
                       <q-item-section side>
-                        <q-item-label caption>{{ formatRelativeDate(booking.created_at) }}</q-item-label>
+                        <q-item-label caption>{{ formatRelative(booking.created_at) }}</q-item-label>
                       </q-item-section>
                     </q-item>
                   </q-list>
@@ -214,14 +217,15 @@
           <div class="text-h6 q-mt-md">Unable to load dashboard</div>
           <q-btn color="primary" label="Try Again" @click="loadDashboard" class="q-mt-md" />
         </div>
-      </div>
     </div>
   </q-page>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { useNotificationStore } from '@/stores/notification';
+import { useAuthStore } from '@/stores/auth';
+import { useFormatters } from '@/composables/useFormatters';
 import { passengerService } from '@/services';
 
 interface DashboardData {
@@ -265,54 +269,23 @@ interface BookingSummary {
 }
 
 const notify = useNotificationStore();
+const authStore = useAuthStore();
+const { formatCurrency, formatDate, formatTime, formatRelative, formatStatus, getStatusColor } = useFormatters();
 const loading = ref(false);
 const dashboard = ref<DashboardData | null>(null);
 
-function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat('en-PH', {
-    style: 'currency',
-    currency: 'PHP',
-    minimumFractionDigits: 0,
-  }).format(amount);
-}
-
-function formatDate(dateStr: string): string {
-  if (!dateStr) return '';
-  return new Date(dateStr).toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  });
-}
-
-function formatRelativeDate(dateStr: string): string {
-  const date = new Date(dateStr);
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
-  if (diffDays === 0) return 'Today';
-  if (diffDays === 1) return 'Yesterday';
-  if (diffDays < 7) return `${diffDays} days ago`;
-  return date.toLocaleDateString();
-}
-
-function getStatusColor(status: string): string {
-  const colors: Record<string, string> = {
-    pending: 'warning',
-    confirmed: 'positive',
-    completed: 'info',
-    cancelled: 'negative',
-  };
-  return colors[status] || 'grey';
-}
+const firstName = computed(() => {
+  const name = dashboard.value?.user?.name || authStore.user?.name || '';
+  return name.split(' ')[0] || 'Traveler';
+});
 
 function getStatusIcon(status: string): string {
   const icons: Record<string, string> = {
-    pending: 'mdi-clock',
+    pending: 'mdi-clock-outline',
     confirmed: 'mdi-check',
     completed: 'mdi-check-all',
     cancelled: 'mdi-close',
+    expired: 'mdi-timer-off-outline',
   };
   return icons[status] || 'mdi-help';
 }
@@ -322,7 +295,7 @@ async function loadDashboard() {
   try {
     dashboard.value = await passengerService.getDashboard();
   } catch (error) {
-    notify.apiError(error);
+    notify.apiError(error, 'We could not load your dashboard');
   } finally {
     loading.value = false;
   }
@@ -332,3 +305,10 @@ onMounted(() => {
   loadDashboard();
 });
 </script>
+
+<style scoped>
+.page-wide {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+</style>

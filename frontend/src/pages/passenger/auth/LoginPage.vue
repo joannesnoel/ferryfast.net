@@ -1,9 +1,11 @@
 <template>
-  <q-card class="login-card" style="min-width: 350px; max-width: 400px">
-    <q-card-section class="text-center">
-      <q-icon name="directions_boat" size="48px" color="primary" />
-      <div class="text-h5 q-mt-sm">Welcome Back</div>
-      <div class="text-caption text-grey">Sign in to your account</div>
+  <q-card class="auth-card">
+    <q-card-section class="text-center q-pt-lg">
+      <q-avatar size="64px" color="primary" text-color="white" class="q-mb-sm">
+        <q-icon name="mdi-ferry" size="36px" />
+      </q-avatar>
+      <div class="text-h5 text-weight-bold">Welcome back</div>
+      <div class="text-body2 text-grey-7">Sign in to manage your bookings</div>
     </q-card-section>
 
     <q-card-section>
@@ -13,10 +15,12 @@
           label="Email"
           type="email"
           outlined
-          :rules="[val => !!val || 'Email is required', val => /.+@.+\..+/.test(val) || 'Invalid email']"
+          autocomplete="email"
+          autofocus
+          :rules="[(val) => !!val || 'Email is required', (val) => /.+@.+\..+/.test(val) || 'Enter a valid email']"
         >
-          <template v-slot:prepend>
-            <q-icon name="email" />
+          <template #prepend>
+            <q-icon name="mdi-email-outline" />
           </template>
         </q-input>
 
@@ -25,15 +29,17 @@
           label="Password"
           :type="showPassword ? 'text' : 'password'"
           outlined
-          :rules="[val => !!val || 'Password is required']"
+          autocomplete="current-password"
+          :rules="[(val) => !!val || 'Password is required']"
         >
-          <template v-slot:prepend>
-            <q-icon name="lock" />
+          <template #prepend>
+            <q-icon name="mdi-lock-outline" />
           </template>
-          <template v-slot:append>
+          <template #append>
             <q-icon
-              :name="showPassword ? 'visibility_off' : 'visibility'"
+              :name="showPassword ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
               class="cursor-pointer"
+              aria-label="Toggle password visibility"
               @click="showPassword = !showPassword"
             />
           </template>
@@ -41,19 +47,10 @@
 
         <div class="row justify-between items-center">
           <q-checkbox v-model="form.remember" label="Remember me" dense />
-          <router-link to="/forgot-password" class="text-primary">
-            Forgot password?
-          </router-link>
+          <router-link to="/forgot-password" class="text-primary">Forgot password?</router-link>
         </div>
 
-        <q-btn
-          type="submit"
-          color="primary"
-          class="full-width"
-          size="lg"
-          :loading="loading"
-          label="Sign In"
-        />
+        <q-btn type="submit" color="primary" unelevated class="full-width" size="lg" :loading="loading" label="Sign in" />
       </q-form>
     </q-card-section>
 
@@ -61,39 +58,16 @@
 
     <q-card-section class="text-center">
       <span class="text-grey-7">Don't have an account?</span>
-      <router-link to="/register" class="text-primary q-ml-xs">
-        Sign up
-      </router-link>
+      <router-link :to="{ name: 'register', query: route.query }" class="text-primary q-ml-xs">Sign up</router-link>
     </q-card-section>
 
-    <!-- Demo credentials -->
-    <q-card-section class="bg-grey-2">
-      <div class="text-caption text-grey-7 q-mb-sm">Demo Credentials:</div>
+    <!-- Demo credentials (development aid) -->
+    <q-card-section v-if="showDemo" class="bg-grey-2">
+      <div class="text-caption text-grey-7 q-mb-sm">Demo accounts (password: <code>password</code>)</div>
       <div class="row q-gutter-sm">
-        <q-btn
-          flat
-          dense
-          size="sm"
-          color="primary"
-          label="Passenger"
-          @click="fillDemo('passenger@example.com')"
-        />
-        <q-btn
-          flat
-          dense
-          size="sm"
-          color="secondary"
-          label="Operator"
-          @click="fillDemo('owner@oceanferries.com')"
-        />
-        <q-btn
-          flat
-          dense
-          size="sm"
-          color="accent"
-          label="Admin"
-          @click="fillDemo('admin@ferryfast.net')"
-        />
+        <q-btn flat dense size="sm" color="primary" label="Passenger" @click="fillDemo('passenger@example.com')" />
+        <q-btn flat dense size="sm" color="secondary" label="Operator" @click="fillDemo('owner@oceanferries.com')" />
+        <q-btn flat dense size="sm" color="accent" label="Admin" @click="fillDemo('admin@ferryfast.net')" />
       </div>
     </q-card-section>
   </q-card>
@@ -103,15 +77,16 @@
 import { ref, reactive } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
-import { useQuasar } from 'quasar';
+import { useNotificationStore } from '@/stores/notification';
 
 const router = useRouter();
 const route = useRoute();
 const authStore = useAuthStore();
-const $q = useQuasar();
+const notify = useNotificationStore();
 
 const loading = ref(false);
 const showPassword = ref(false);
+const showDemo = import.meta.env.DEV;
 
 const form = reactive({
   email: '',
@@ -126,31 +101,21 @@ const fillDemo = (email: string) => {
 
 const handleLogin = async () => {
   loading.value = true;
-  
+
   try {
     await authStore.login({ email: form.email, password: form.password });
-    
-    $q.notify({
-      type: 'positive',
-      message: 'Login successful!',
-    });
 
-    // Redirect based on user role
-    const redirect = route.query.redirect as string;
-    if (redirect) {
+    notify.success(`Welcome back, ${authStore.user?.name?.split(' ')[0] || 'there'}!`);
+
+    // Go back to where the user was heading, otherwise to their home
+    const redirect = route.query.redirect as string | undefined;
+    if (redirect && redirect.startsWith('/')) {
       router.push(redirect);
-    } else if (authStore.isSuperAdmin) {
-      router.push('/admin');
-    } else if (authStore.isOperator) {
-      router.push('/manage');
     } else {
-      router.push('/');
+      router.push(authStore.homeRoute());
     }
-  } catch (error: any) {
-    $q.notify({
-      type: 'negative',
-      message: error.response?.data?.message || 'Login failed. Please check your credentials.',
-    });
+  } catch (error) {
+    notify.apiError(error, 'Sign in failed. Please check your email and password.');
   } finally {
     loading.value = false;
   }
@@ -158,7 +123,9 @@ const handleLogin = async () => {
 </script>
 
 <style scoped>
-.login-card {
-  border-radius: 12px;
+.auth-card {
+  width: 100%;
+  max-width: 420px;
+  border-radius: 16px;
 }
 </style>

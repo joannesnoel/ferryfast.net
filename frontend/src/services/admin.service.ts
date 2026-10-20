@@ -84,6 +84,23 @@ export interface DashboardData {
   charts: ChartData;
 }
 
+/** Shape of GET /admin/operators/{id}/stats */
+export interface OperatorStats {
+  summary: {
+    bookings: number;
+    revenue: number;
+    passengers: number;
+    platform_fees: number;
+  };
+  bookings_by_day: {
+    labels: string[];
+    bookings: number[];
+    revenue: number[];
+  };
+  top_routes: { id: number; name: string | null; bookings: number; passengers: number; revenue: number | string }[];
+  counts: { vessels: number; ports: number; routes: number; staff: number };
+}
+
 export const adminService = {
   // Dashboard
   async getDashboard(period = 30): Promise<DashboardData> {
@@ -130,10 +147,10 @@ export const adminService = {
     return response.data.data;
   },
 
-  async getOperatorStats(id: number): Promise<Record<string, unknown>> {
-    const response = await api.get<ApiResponse<Record<string, unknown>>>(
-      `/admin/operators/${id}/stats`
-    );
+  async getOperatorStats(id: number, period = 30): Promise<OperatorStats> {
+    const response = await api.get<ApiResponse<OperatorStats>>(`/admin/operators/${id}/stats`, {
+      params: { period },
+    });
     return response.data.data;
   },
 
@@ -162,6 +179,8 @@ export const adminService = {
     status?: string;
     from_date?: string;
     to_date?: string;
+    page?: number;
+    per_page?: number;
   }): Promise<PaginatedResponse<PlatformCommission>> {
     const response = await api.get<PaginatedResponse<PlatformCommission>>('/admin/commissions', {
       params,

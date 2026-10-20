@@ -280,7 +280,15 @@ class DashboardController extends Controller
             $query->where('operator_id', $operatorId);
         }
 
-        $commissions = $query->paginate(20);
+        if ($from = $request->input('from_date')) {
+            $query->whereDate('created_at', '>=', $from);
+        }
+
+        if ($to = $request->input('to_date')) {
+            $query->whereDate('created_at', '<=', $to);
+        }
+
+        $commissions = $query->paginate((int) $request->input('per_page', 20));
 
         return response()->json([
             'success' => true,
@@ -310,7 +318,19 @@ class DashboardController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $summary,
+            'data' => [
+                'total_pending' => round((float) $summary->sum('pending_amount'), 2),
+                'total_collected' => round((float) $summary->sum('collected_amount'), 2),
+                'by_operator' => $summary
+                    ->filter(fn ($row) => (float) $row->pending_amount > 0)
+                    ->map(fn ($row) => [
+                        'operator_id' => $row->id,
+                        'operator_name' => $row->name,
+                        'amount' => round((float) $row->pending_amount, 2),
+                        'pending_count' => (int) $row->pending_count,
+                    ])
+                    ->values(),
+            ],
         ]);
     }
 

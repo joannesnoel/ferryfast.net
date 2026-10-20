@@ -1,12 +1,12 @@
 <template>
   <q-page class="q-pa-md">
-    <div class="row items-center q-mb-lg">
+    <div class="page-header">
       <div class="col">
         <h1 class="text-h4 q-mb-none">Schedules</h1>
         <p class="text-grey-7 q-mb-none">Manage ferry departure schedules</p>
       </div>
-      <div class="col-auto">
-        <q-btn color="primary" icon="mdi-plus" label="Add Schedule" :to="{ name: 'operator-schedule-create' }" />
+      <div class="col-12 col-sm-auto">
+        <q-btn color="primary" unelevated class="full-width" icon="mdi-plus" label="Add Schedule" :to="{ name: 'operator-schedule-create' }" />
       </div>
     </div>
 
@@ -78,8 +78,8 @@
         </template>
         <template #body-cell-time="props">
           <q-td :props="props">
-            <div>{{ props.row.departure_time }}</div>
-            <div class="text-caption text-grey-6">to {{ props.row.arrival_time }}</div>
+            <div>{{ formatTime(props.row.departure_time) }}</div>
+            <div class="text-caption text-grey-6">to {{ formatTime(props.row.arrival_time) }}</div>
           </q-td>
         </template>
         <template #body-cell-availability="props">
@@ -91,9 +91,7 @@
         </template>
         <template #body-cell-status="props">
           <q-td :props="props">
-            <q-badge :color="getStatusColor(props.value)">
-              {{ props.value }}
-            </q-badge>
+            <q-badge :color="getStatusColor(props.value)" :label="formatStatus(props.value)" />
           </q-td>
         </template>
         <template #body-cell-actions="props">
@@ -102,7 +100,7 @@
               flat
               round
               size="sm"
-              icon="mdi-clipboard-list"
+              icon="mdi-clipboard-list-outline"
               color="primary"
               :to="{ name: 'operator-schedule-manifest', params: { id: props.row.id } }"
             >
@@ -141,13 +139,14 @@
 
     <!-- Delete Confirmation Dialog -->
     <q-dialog v-model="deleteDialog">
-      <q-card style="min-width: 350px">
+      <q-card style="width: 350px; max-width: 100%">
         <q-card-section>
           <div class="text-h6">Confirm Delete</div>
         </q-card-section>
         <q-card-section>
-          Are you sure you want to delete this schedule for 
-          <strong>{{ scheduleToDelete?.departure_date }}</strong>?
+          Are you sure you want to delete the
+          <strong>{{ formatDate(scheduleToDelete?.departure_date, 'MMM d, yyyy') }} {{ formatTime(scheduleToDelete?.departure_time) }}</strong>
+          sailing?
           This action cannot be undone.
         </q-card-section>
         <q-card-actions align="right">
@@ -167,7 +166,7 @@ import { useFormatters } from '@/composables/useFormatters';
 import type { Schedule, Route } from '@/types';
 
 const notify = useNotificationStore();
-const { formatDate } = useFormatters();
+const { formatDate, formatTime, formatStatus, getStatusColor } = useFormatters();
 const loading = ref(false);
 const deleting = ref(false);
 const schedules = ref<Schedule[]>([]);
@@ -209,18 +208,6 @@ const columns = [
   { name: 'status', label: 'Status', field: 'status', align: 'center' as const },
   { name: 'actions', label: 'Actions', field: 'actions', align: 'center' as const },
 ];
-
-function getStatusColor(status: string) {
-  const colors: Record<string, string> = {
-    scheduled: 'primary',
-    boarding: 'info',
-    departed: 'positive',
-    arrived: 'positive',
-    cancelled: 'negative',
-    delayed: 'warning',
-  };
-  return colors[status] || 'grey';
-}
 
 function getAvailabilityColor(schedule: Schedule) {
   const available = schedule.total_available || 0;
@@ -281,11 +268,12 @@ async function loadRoutes() {
   }
 }
 
-function onRequest(props: { pagination: typeof pagination.value }) {
+type TableRequest = { pagination: { page: number; rowsPerPage: number; sortBy?: string | null; descending?: boolean } };
+function onRequest(props: TableRequest) {
   pagination.value.page = props.pagination.page;
   pagination.value.rowsPerPage = props.pagination.rowsPerPage;
-  pagination.value.sortBy = props.pagination.sortBy;
-  pagination.value.descending = props.pagination.descending;
+  pagination.value.sortBy = props.pagination.sortBy || 'departure_date';
+  pagination.value.descending = !!props.pagination.descending;
   loadSchedules();
 }
 

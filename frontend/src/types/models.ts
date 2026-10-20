@@ -10,6 +10,7 @@ export interface User {
   operator_id: number | null;
   email_verified: boolean;
   last_login_at: string | null;
+  operator?: { id: number; name: string; slug: string; logo_url: string | null } | null;
 }
 
 export type UserRole = 'super_admin' | 'owner' | 'manager' | 'agent' | 'accountant' | 'passenger';
@@ -29,9 +30,20 @@ export interface Operator {
   logo_path: string | null;
   email: string | null;
   phone: string | null;
+  address?: string | null;
   status: 'active' | 'suspended' | 'inactive';
   settings: Record<string, unknown>;
   created_at: string;
+  counts?: { vessels: number; ports: number; routes: number; schedules: number; bookings: number };
+  owner?: { id: number; name: string; email: string };
+  fee_config?: {
+    fee_type: FeeType;
+    percentage_rate: number | string | null;
+    fixed_fee: number | string | null;
+    currency: string;
+    effective_from: string | null;
+    effective_until: string | null;
+  } | null;
 }
 
 // Port
@@ -249,13 +261,14 @@ export interface Ticket {
 export interface PlatformCommission {
   id: number;
   operator_id: number;
-  operator: Operator;
+  operator: Operator | null;
   booking_id: number;
+  booking?: { id: number; booking_reference: string; created_at: string; total_amount: number | string } | null;
   booking_reference: string;
   passenger_count: number;
-  gross_amount: number;
-  commission_amount: number;
-  fee_calculation: Record<string, unknown>;
+  gross_amount: number | string;
+  commission_amount: number | string;
+  fee_calculation: { type?: string; rate?: number } & Record<string, unknown>;
   status: 'pending' | 'collected' | 'paid_out';
   collected_at: string | null;
   created_at: string;
