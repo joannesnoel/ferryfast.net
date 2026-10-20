@@ -7,7 +7,7 @@
       </div>
     </div>
 
-    <q-form @submit="onSubmit" class="q-gutter-md">
+    <q-form @submit="onSubmit" class="q-gutter-y-md">
       <q-card>
         <q-card-section>
           <div class="text-h6 q-mb-md">Route Information</div>

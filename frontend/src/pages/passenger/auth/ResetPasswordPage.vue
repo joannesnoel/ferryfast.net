@@ -16,7 +16,7 @@
         This link is missing its reset token. Please use the link from your email.
       </q-banner>
 
-      <q-form @submit.prevent="handleSubmit" class="q-gutter-md">
+      <q-form @submit.prevent="handleSubmit" class="q-gutter-y-md">
         <q-input
           v-model="form.email"
           label="Email"

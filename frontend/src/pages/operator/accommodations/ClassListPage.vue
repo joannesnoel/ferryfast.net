@@ -67,7 +67,7 @@
         <q-card-section>
           <div class="text-h6">{{ editingClass ? 'Edit Class' : 'Add Class' }}</div>
         </q-card-section>
-        <q-card-section class="q-gutter-md">
+        <q-card-section class="q-gutter-y-md">
           <q-input v-model="form.name" label="Name *" outlined :rules="[(val) => !!val || 'Name is required']" />
           <q-input v-model="form.code" label="Code *" outlined :rules="[(val) => !!val || 'Code is required']" hint="Short identifier (e.g., ECO, BUS, PRE)" />
           <q-input v-model="form.description" label="Description" outlined type="textarea" rows="2" />

@@ -9,7 +9,7 @@
     </q-card-section>
 
     <q-card-section>
-      <q-form @submit.prevent="handleRegister" class="q-gutter-md">
+      <q-form @submit.prevent="handleRegister" class="q-gutter-y-md">
         <div class="row q-col-gutter-sm">
           <div class="col-12 col-sm-6">
             <q-input

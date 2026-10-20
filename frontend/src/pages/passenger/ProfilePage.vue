@@ -39,7 +39,7 @@
               <q-icon name="mdi-account-edit" class="q-mr-sm" />
               Personal Information
             </div>
-            <q-form @submit="saveProfile" class="q-gutter-md">
+            <q-form @submit="saveProfile" class="q-gutter-y-md">
               <q-input
                 v-model="profile.name"
                 label="Full Name"
@@ -96,7 +96,7 @@
               <q-icon name="mdi-lock" class="q-mr-sm" />
               Change Password
             </div>
-            <q-form @submit="changePassword" class="q-gutter-md">
+            <q-form @submit="changePassword" class="q-gutter-y-md">
               <q-input
                 v-model="passwordForm.current_password"
                 label="Current Password"

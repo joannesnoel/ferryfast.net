@@ -98,7 +98,7 @@
         </q-card>
 
         <!-- Bookings List -->
-        <div v-else class="q-gutter-md">
+        <div v-else class="q-gutter-y-md">
           <q-card
             v-for="booking in filteredBookings"
             :key="booking.id"

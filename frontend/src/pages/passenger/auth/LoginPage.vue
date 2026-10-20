@@ -9,7 +9,7 @@
     </q-card-section>
 
     <q-card-section>
-      <q-form @submit.prevent="handleLogin" class="q-gutter-md">
+      <q-form @submit.prevent="handleLogin" class="q-gutter-y-md">
         <q-input
           v-model="form.email"
           label="Email"

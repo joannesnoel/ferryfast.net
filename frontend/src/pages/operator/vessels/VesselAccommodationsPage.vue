@@ -82,7 +82,7 @@
         <q-card-section>
           <div class="text-h6">{{ editingAccommodation ? 'Edit Accommodation' : 'Add Accommodation' }}</div>
         </q-card-section>
-        <q-card-section class="q-gutter-md">
+        <q-card-section class="q-gutter-y-md">
           <q-select
             v-model="accommodationForm.accommodation_class_id"
             :options="availableClasses"

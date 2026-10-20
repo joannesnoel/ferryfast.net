@@ -87,7 +87,7 @@
 
             <!-- Search Tab -->
             <q-tab-panel name="search">
-              <div class="q-gutter-md">
+              <div class="q-gutter-y-md">
                 <q-input
                   v-model="searchQuery"
                   label="Booking Reference or Ticket Number"

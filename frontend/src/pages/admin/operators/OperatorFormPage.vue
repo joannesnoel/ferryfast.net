@@ -17,7 +17,7 @@
     </div>
 
     <!-- Form -->
-    <q-form v-else ref="formRef" @submit="onSubmit" class="q-gutter-md">
+    <q-form v-else ref="formRef" @submit="onSubmit" class="q-gutter-y-md">
       <div class="row q-col-gutter-md">
         <!-- Left Column: Basic Information -->
         <div class="col-12 col-md-8">

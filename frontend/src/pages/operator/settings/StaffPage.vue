@@ -137,7 +137,7 @@
         <q-card-section>
           <div class="text-h6">{{ editingStaff ? 'Edit Staff Member' : 'Add Staff Member' }}</div>
         </q-card-section>
-        <q-card-section class="q-gutter-md">
+        <q-card-section class="q-gutter-y-md">
           <q-input v-model="form.name" label="Full Name *" outlined :rules="[val => !!val || 'Name is required']" />
           <q-input v-model="form.email" label="Email *" outlined type="email" :rules="[val => !!val || 'Email is required']" />
           <q-input
@@ -211,7 +211,7 @@
           <div class="text-h6">Change Password</div>
           <div class="text-body2 text-grey-7">{{ passwordForm.staffName }}</div>
         </q-card-section>
-        <q-card-section class="q-gutter-md">
+        <q-card-section class="q-gutter-y-md">
           <q-input
             v-model="passwordForm.password"
             label="New Password *"

@@ -22,7 +22,7 @@
               <q-icon name="mdi-office-building" class="q-mr-sm" />
               Company Information
             </div>
-            <q-form @submit="saveCompanyInfo" class="q-gutter-md">
+            <q-form @submit="saveCompanyInfo" class="q-gutter-y-md">
               <q-input v-model="companyInfo.name" label="Company Name" outlined :rules="[val => !!val || 'Required']" />
               <q-input v-model="companyInfo.email" label="Email" outlined type="email" :rules="[val => !!val || 'Required']" />
               <q-input v-model="companyInfo.phone" label="Phone" outlined />
@@ -73,7 +73,7 @@
               <q-icon name="mdi-calendar-clock" class="q-mr-sm" />
               Booking Settings
             </div>
-            <q-form @submit="saveBookingSettings" class="q-gutter-md">
+            <q-form @submit="saveBookingSettings" class="q-gutter-y-md">
               <q-input
                 v-model.number="bookingSettings.advance_booking_days"
                 label="Advance Booking Days"
@@ -127,7 +127,7 @@
               <q-icon name="mdi-bell" class="q-mr-sm" />
               Notification Settings
             </div>
-            <q-form @submit="saveNotificationSettings" class="q-gutter-md">
+            <q-form @submit="saveNotificationSettings" class="q-gutter-y-md">
               <q-toggle v-model="notificationSettings.booking_confirmation" label="Booking Confirmation Email" />
               <q-toggle v-model="notificationSettings.payment_reminder" label="Payment Reminder" />
               <q-toggle v-model="notificationSettings.trip_reminder" label="Trip Reminder" />
@@ -161,7 +161,7 @@
               <q-icon name="mdi-file-document" class="q-mr-sm" />
               Terms & Policies
             </div>
-            <q-form @submit="saveTerms" class="q-gutter-md">
+            <q-form @submit="saveTerms" class="q-gutter-y-md">
               <q-input
                 v-model="terms.cancellation_policy"
                 label="Cancellation Policy"

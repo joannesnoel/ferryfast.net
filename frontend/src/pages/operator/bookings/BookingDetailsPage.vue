@@ -121,7 +121,7 @@
         <q-card class="q-mb-md">
           <q-card-section>
             <div class="text-h6 q-mb-md">Contact Information</div>
-            <div class="q-gutter-sm">
+            <div class="q-gutter-y-sm">
               <div>
                 <q-icon name="mdi-account" class="q-mr-sm" />
                 {{ booking.contact_name }}
