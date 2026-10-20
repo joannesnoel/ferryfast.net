@@ -600,8 +600,11 @@ class DemoDataSeeder extends Seeder
                 }
 
                 // Determine status based on date
+                // ($date is midnight, so isPast() would also match today)
                 $status = ScheduleStatus::SCHEDULED;
-                if ($date->isPast()) {
+                if ($date->lt(Carbon::today())) {
+                    $status = ScheduleStatus::ARRIVED;
+                } elseif ($date->isToday() && Carbon::now()->gt($arrivalTime)) {
                     $status = ScheduleStatus::ARRIVED;
                 } elseif ($date->isToday() && Carbon::now()->gt($departureTime)) {
                     $status = ScheduleStatus::DEPARTED;
